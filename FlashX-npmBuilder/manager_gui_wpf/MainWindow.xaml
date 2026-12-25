@@ -1,0 +1,470 @@
+<Window x:Class="FlashXManager.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="FlashX npmBuilder Manager"
+        Height="575" Width="530"
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        FontFamily="Segoe UI, Segoe UI Variable, Tahoma, sans-serif"
+        Icon="Resources/app.ico"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="46"
+                            CornerRadius="12"
+                            GlassFrameThickness="0"
+                            ResizeBorderThickness="0"
+                            UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- Color Palette -->
+        <SolidColorBrush x:Key="AppPrimaryBlue" Color="#0078D4"/>
+        <SolidColorBrush x:Key="AppDarkBlue" Color="#005A9E"/>
+        <SolidColorBrush x:Key="AppLightBlue" Color="#EFF6FF"/>
+        <SolidColorBrush x:Key="AppBorderBlue" Color="#DBEAFE"/>
+
+        <SolidColorBrush x:Key="AppDeepSlate" Color="#0F172A"/>
+        <SolidColorBrush x:Key="AppDarkSlate" Color="#000000"/>
+
+        <SolidColorBrush x:Key="WindowBg" Color="#F4F5F7"/>
+        <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="BorderLight" Color="#E5E7EB"/>
+
+        <SolidColorBrush x:Key="TextBlack" Color="#111827"/>
+        <SolidColorBrush x:Key="TextDark" Color="#1E293B"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#6B7280"/>
+
+        <SolidColorBrush x:Key="SuccessGreen" Color="#16A34A"/>
+        <SolidColorBrush x:Key="SuccessBg" Color="#DCFCE7"/>
+        <SolidColorBrush x:Key="SuccessBorder" Color="#86EFAC"/>
+
+        <SolidColorBrush x:Key="WarningAmber" Color="#D97706"/>
+        <SolidColorBrush x:Key="WarningBg" Color="#FEF3C7"/>
+        <SolidColorBrush x:Key="WarningBorder" Color="#FDE68A"/>
+
+        <SolidColorBrush x:Key="DangerRed" Color="#DC2626"/>
+        <SolidColorBrush x:Key="DangerBg" Color="#FEE2E2"/>
+        <SolidColorBrush x:Key="DangerBorder" Color="#FECACA"/>
+
+        <!-- Drop Shadows -->
+        <DropShadowEffect x:Key="WindowShadow" BlurRadius="20" Direction="270" ShadowDepth="4" Opacity="0.14" Color="#000000"/>
+        <DropShadowEffect x:Key="CardShadow" BlurRadius="6" Direction="270" ShadowDepth="1" Opacity="0.04" Color="#000000"/>
+
+        <!-- Window Title Bar Buttons (Minimize, Close) -->
+        <Style x:Key="WinMinBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <Path Data="M0,0 L10,0" Stroke="#4B5563" StrokeThickness="1.2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#E5E7EB"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WinCloseBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <Path x:Name="p" Data="M0,0 L9,9 M9,0 L0,9" Stroke="#4B5563" StrokeThickness="1.2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#EF4444"/>
+                                <Setter TargetName="p" Property="Stroke" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#DC2626"/>
+                                <Setter TargetName="p" Property="Stroke" Value="#FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Primary Action Button (Blue) -->
+        <Style x:Key="PrimaryBlueButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource AppPrimaryBlue}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{StaticResource AppDarkBlue}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#004578"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Deep Slate CTA Button -->
+        <Style x:Key="SlateCTAButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource AppDeepSlate}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{StaticResource AppDarkSlate}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Outline Button -->
+        <Style x:Key="OutlineButton" TargetType="Button">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="#374151"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderLight}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#F8FAFC"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Danger Outline Button -->
+        <Style x:Key="DangerOutlineButton" TargetType="Button">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="{StaticResource DangerRed}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource DangerBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{StaticResource DangerBg}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- Outer Window Frame with 12px Rounded Corners and Drop Shadow -->
+    <Border Background="{StaticResource WindowBg}" CornerRadius="12" BorderBrush="#D1D5DB" BorderThickness="1" Effect="{StaticResource WindowShadow}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="528" x:Name="colMain"/>
+                <ColumnDefinition Width="*" x:Name="colLogs"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT MAIN PANEL -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/> <!-- Title Bar -->
+                    <RowDefinition Height="Auto"/> <!-- Service Status Card -->
+                    <RowDefinition Height="Auto"/> <!-- Node.js Runtime Card -->
+                    <RowDefinition Height="Auto"/> <!-- Preferences Card -->
+                    <RowDefinition Height="Auto"/> <!-- Open Dashboard CTA -->
+                    <RowDefinition Height="Auto"/> <!-- Secondary Actions (Logs, Kill) -->
+                    <RowDefinition Height="*"/>    <!-- Spacer -->
+                    <RowDefinition Height="Auto"/> <!-- Bottom Status Bar -->
+                </Grid.RowDefinitions>
+
+                <!-- 1. Top Title Bar Navigation -->
+                <Grid Grid.Row="0" Margin="18,10,12,6" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- FlashX Amber Icon + Title + Pill Badge -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Amber Lightning Bolt Vector Path -->
+                        <Path Data="M13,2 L3,14 L12,14 L11,22 L21,10 L12,10 Z"
+                              Fill="#F59E0B" Width="15" Height="15" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
+
+                        <TextBlock Text="FlashX npmBuilder Manager" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextDark}" VerticalAlignment="Center"/>
+
+                        <!-- Pill Badge: v1.1 -->
+                        <Border Background="{StaticResource AppLightBlue}" BorderBrush="{StaticResource AppBorderBlue}" BorderThickness="1" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="v1.1" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AppPrimaryBlue}"/>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Title Bar Minimize & Close Buttons -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button Style="{StaticResource WinMinBtn}" Click="OnMinimizeClick" ToolTip="Minimize"/>
+                        <Button Style="{StaticResource WinCloseBtn}" Click="OnCloseClick" ToolTip="Close" Margin="2,0,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 2. CARD 1: Service Status -->
+                <Border Grid.Row="1" Margin="18,4,18,10" Background="{StaticResource CardBg}" BorderBrush="{StaticResource BorderLight}" BorderThickness="1" CornerRadius="10" Padding="16,12" Effect="{StaticResource CardShadow}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Card 1 Header -->
+                        <Grid Grid.Row="0" Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <!-- Green Activity Pulse Vector Icon -->
+                                <Path Data="M22,12 L18,12 L15,21 L9,3 L6,12 L2,12" Stroke="{StaticResource SuccessGreen}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Service Status" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextDark}" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <!-- Badge: Service Status -->
+                            <Border x:Name="serviceBadgeBorder" Grid.Column="1" Background="{StaticResource SuccessBg}" BorderBrush="{StaticResource SuccessBorder}" BorderThickness="1" CornerRadius="12" Padding="10,3" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path x:Name="serviceBadgeIcon" Data="M20,6 L9,17 L4,12" Stroke="{StaticResource SuccessGreen}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="txtServiceBadgeText" Text="Service Online" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SuccessGreen}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Card 1 Content (Ports & Local IP) -->
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Ports -->
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Active Ports:" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                                <TextBlock x:Name="txtActivePorts" Text="4466, 4477" FontSize="13" FontWeight="Bold" FontFamily="Consolas" Foreground="{StaticResource TextDark}" Margin="0,2,0,0"/>
+                            </StackPanel>
+
+                            <!-- Local IP -->
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Local Network:" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                                <TextBlock x:Name="txtLocalIp" Text="192.168.100.160" FontSize="13" FontWeight="Bold" FontFamily="Consolas" Foreground="{StaticResource AppPrimaryBlue}" Margin="0,2,0,0" Cursor="Hand" ToolTip="Click to copy IP" MouseDown="OnCopyIpClick"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- 3. CARD 2: Node.js Runtime & Auto-Updater -->
+                <Border Grid.Row="2" Margin="18,0,18,10" Background="{StaticResource CardBg}" BorderBrush="{StaticResource BorderLight}" BorderThickness="1" CornerRadius="10" Padding="16,12" Effect="{StaticResource CardShadow}">
+                    <StackPanel>
+                        <!-- Card 2 Header -->
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <!-- Chip Vector Icon -->
+                                <Path Data="M4,4 L20,4 L20,20 L4,20 Z M9,9 L15,9 L15,15 L9,15 Z M15,2 L15,4 M15,20 L15,22 M2,15 L4,15 M2,9 L4,9 M20,15 L22,15 M20,9 L22,9 M9,2 L9,4 M9,20 L9,22" Stroke="#4B5563" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Node.js Runtime &amp; Auto-Updater" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextDark}" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <!-- Node Version Pill -->
+                            <Border Grid.Column="1" Background="#F8FAFC" BorderBrush="{StaticResource BorderLight}" BorderThickness="1" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                <TextBlock x:Name="txtNodePill" Text="v26.12.0" FontSize="11" FontFamily="Consolas" Foreground="{StaticResource TextMuted}"/>
+                            </Border>
+                        </Grid>
+
+                        <!-- Alert Banner -->
+                        <Border x:Name="nodeBannerBorder" Background="{StaticResource SuccessBg}" BorderBrush="{StaticResource SuccessBorder}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Path x:Name="nodeBannerIcon" Data="M20,6 L9,17 L4,12" Stroke="{StaticResource SuccessGreen}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" x:Name="txtNodeBanner" Text="Node.js v26.12.0 is up to date! Running latest official release." FontSize="11.5" Foreground="{StaticResource SuccessGreen}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Progress Bar (Visible during download) -->
+                        <ProgressBar x:Name="prgNode" Height="6" Margin="0,0,0,10" Visibility="Collapsed" Foreground="{StaticResource AppPrimaryBlue}"/>
+
+                        <!-- Action Buttons Row -->
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="btnUpdateNode" Style="{StaticResource PrimaryBlueButton}" Margin="0,0,8,0" Visibility="Collapsed" Click="OnUpdateNodeClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M21,15 L21,19 C21,20.1 20.1,21 19,21 L5,21 C3.9,21 3,20.1 3,19 L3,15 M7,10 L12,15 L17,10 M12,15 L12,3" Stroke="#FFFFFF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="txtUpdateBtnLabel" Text="Update to v26.13.0"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource OutlineButton}" Click="OnRefreshNodeClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M3,12 A9,9 0 0,1 12,3 A9.75,9.75 0 0,1 18.7,5.7 L21,8 M21,3 L21,8 L16,8 M21,12 A9,9 0 0,1 12,21 A9.75,9.75 0 0,1 5.3,18.3 L3,16 M8,16 L3,16 L3,21" Stroke="#4B5563" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Refresh Status"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. CARD 3: Integration & Preferences -->
+                <Border Grid.Row="3" Margin="18,0,18,10" Background="{StaticResource CardBg}" BorderBrush="{StaticResource BorderLight}" BorderThickness="1" CornerRadius="10" Padding="16,12" Effect="{StaticResource CardShadow}">
+                    <StackPanel>
+                        <!-- Header -->
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                            <Path Data="M4,21 L4,14 M4,10 L4,3 M12,21 L12,12 M12,8 L12,3 M20,21 L20,16 M20,12 L20,3 M1,14 L7,14 M9,8 L15,8 M17,16 L23,16" Stroke="#4B5563" StrokeThickness="1.6" StrokeStartLineCap="Round" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Integration &amp; Preferences" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextDark}" VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <!-- Preferences Checkboxes -->
+                        <CheckBox x:Name="chkHideToTray" Content="Hide to System Tray instead of closing" FontSize="12" Foreground="{StaticResource TextDark}" Margin="0,2,0,6" Cursor="Hand" Checked="OnPrefTrayChanged" Unchecked="OnPrefTrayChanged"/>
+                        <CheckBox x:Name="chkStartWithWindows" Content="Start FlashX automatically with Windows" FontSize="12" Foreground="{StaticResource TextDark}" Margin="0,2,0,0" Cursor="Hand" Checked="OnPrefStartupChanged" Unchecked="OnPrefStartupChanged"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 5. Primary Action: Open Web Dashboard -->
+                <Button Grid.Row="4" Margin="18,0,18,10" Height="40" Style="{StaticResource SlateCTAButton}" Click="OnOpenDashboardClick">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z M12,4 C14.07,4 17.06,7.5 17.84,11 L6.16,11 C6.94,7.5 9.93,4 12,4 Z M4.06,13 L19.94,13 C19.34,16.8 16.14,20 12,20 C7.86,20 4.66,16.8 4.06,13 Z" Fill="#CBD5E1" Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Open Web Dashboard" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                        <Path Data="M18,13 L18,19 C18,20.1 17.1,21 16,21 L5,21 C3.9,21 3,20.1 3,19 L3,8 C3,6.9 3.9,6 5,6 L11,6 M15,3 L21,3 L21,9 M10,14 L21,3" Stroke="#94A3B8" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="12" Height="12" Stretch="Uniform" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- 6. Secondary Actions (View Logs & Kill Node Processes) -->
+                <Grid Grid.Row="5" Margin="18,0,18,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="1*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Button Grid.Column="0" Height="36" Style="{StaticResource OutlineButton}" Click="OnToggleLogsClick">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M14,2 L6,2 C4.9,2 4,2.9 4,4 L4,20 C4,21.1 4.9,22 6,22 L18,22 C19.1,22 20,21.1 20,20 L20,8 L14,2 Z M14,2 L14,8 L20,8" Stroke="#4B5563" StrokeThickness="1.5" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="txtViewLogsLabel" Text="View Logs" FontSize="12" FontWeight="Medium"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Column="2" Height="36" Style="{StaticResource DangerOutlineButton}" Click="OnKillNodeClick">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z M6,12 L18,12" Stroke="{StaticResource DangerRed}" StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Kill Node Processes" FontSize="12" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <!-- 7. Pinned Bottom Status Bar -->
+                <Grid Grid.Row="7" Margin="18,0,18,10" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Status Dot -->
+                        <Ellipse x:Name="statusDot" Width="7" Height="7" Fill="{StaticResource SuccessGreen}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="txtStatusText" Text="Online" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource SuccessGreen}" VerticalAlignment="Center"/>
+
+                        <!-- Dynamic Separator -->
+                        <TextBlock x:Name="txtToastSep" Text="|" FontSize="11.5" Foreground="#CBD5E1" Margin="8,0,8,0" Visibility="Collapsed" VerticalAlignment="Center"/>
+
+                        <!-- Dynamic Toast Notification -->
+                        <TextBlock x:Name="txtToastMessage" Text="" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource AppPrimaryBlue}" Visibility="Collapsed" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <!-- RIGHT LIVE CONSOLE & LOGS PANEL (Width: 390) -->
+            <Border Grid.Column="1" Background="#0F172A" BorderBrush="#334155" BorderThickness="1,0,0,0" CornerRadius="0,11,11,0" x:Name="panelRightLogs" Visibility="Collapsed">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="46"/> <!-- Terminal Header -->
+                        <RowDefinition Height="*"/>  <!-- Console Stream -->
+                    </Grid.RowDefinitions>
+
+                    <!-- Terminal Header -->
+                    <Grid Grid.Row="0" Background="#1E293B">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                            <Path Data="M4,17 L10,11 L4,5 M12,19 L20,19" Stroke="#38BDF8" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Live Console &amp; Logs" FontSize="12" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <!-- Controls: Clear, File, Close -->
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <Button Content="Clear" FontSize="10.5" Foreground="#CBD5E1" Background="#334155" BorderThickness="0" Padding="8,3" Margin="0,0,6,0" Cursor="Hand" Click="OnClearLogsClick"/>
+                            <Button Content="File ↗" FontSize="10.5" Foreground="#CBD5E1" Background="#334155" BorderThickness="0" Padding="8,3" Margin="0,0,6,0" Cursor="Hand" Click="OnOpenLogFileClick"/>
+                            <Button Content="✕" FontSize="11" Foreground="#94A3B8" Background="Transparent" BorderThickness="0" Padding="6,2" Cursor="Hand" Click="OnCloseLogsClick"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Console Text -->
+                    <TextBox Grid.Row="1" x:Name="txtConsoleLogs" Background="#0F172A" Foreground="#E2E8F0" FontFamily="Cascadia Code, Consolas" FontSize="11" BorderThickness="0" Padding="12" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlashX npmBuilder Manager</title>
+    <style>
+        *, ::before, ::after {
+            box-sizing: border-box;
+            border-width: 0;
+            border-style: solid;
+            border-color: #e2e8f0;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+            background-color: #f3f3f3;
+            color: #1e293b;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .mono {
+            font-family: "Cascadia Code", "Consolas", monospace;
+        }
+
+        .drag-handle {
+            -webkit-app-region: drag;
+        }
+
+        .no-drag {
+            -webkit-app-region: no-drag;
+        }
+
+        /* SVG Icon Utilities */
+        .icon {
+            display: inline-block;
+            vertical-align: middle;
+            width: 14px;
+            height: 14px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
+
+        /* Smooth Transitions */
+        .btn-transition {
+            transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        #left-main-column {
+            flex: 1 1 auto;
+            width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        #left-main-column.logs-open {
+            flex: 0 0 500px;
+            width: 500px;
+            min-width: 500px;
+            max-width: 500px;
+        }
+
+        #side-logs-panel {
+            display: none;
+            flex: 1 1 auto;
+            min-width: 390px;
+            border-left: 1px solid #e2e8f0;
+            background-color: #0f172a;
+            flex-direction: column;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Native-style Windows Titlebar -->
+    <header class="drag-handle select-none" style="height: 36px; min-height: 36px; background-color: #f3f3f3; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 12px; flex-shrink: 0;">
+        <div class="flex items-center gap-2" style="display: flex; align-items: center; gap: 8px;">
+            <svg class="icon" style="width: 15px; height: 15px; color: #f59e0b; fill: #f59e0b;" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>
+            <span style="font-weight: 600; color: #1e293b; font-size: 12px;">FlashX npmBuilder Manager <span style="color: #94a3b8; font-size: 11px; margin-left: 4px; font-weight: normal;">v1.1</span></span>
+        </div>
+
+        <!-- Window Controls -->
+        <div class="no-drag" style="display: flex; align-items: center; height: 100%; margin-right: -12px;">
+            <button onclick="handleMinimize()" title="Minimize" class="btn-transition" style="height: 100%; padding: 0 14px; background: transparent; cursor: pointer; color: #475569; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.backgroundColor='#e2e8f0'" onmouseout="this.style.backgroundColor='transparent'">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+            </button>
+            <button onclick="handleClose()" title="Close" class="btn-transition" style="height: 100%; padding: 0 16px; background: transparent; cursor: pointer; color: #475569; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.backgroundColor='#dc2626'; this.style.color='#ffffff'" onmouseout="this.style.backgroundColor='transparent'; this.style.color='#475569'">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Window Split Container -->
+    <div id="app-body-container" style="flex: 1; display: flex; overflow: hidden; background-color: #f9f9f9;">
+
+        <!-- Left Side: Compact Controls Column -->
+        <main id="left-main-column">
+
+            <!-- Card 1: Service Status -->
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 11px 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: flex; flex-direction: column; gap: 7px;">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                    <div style="display: flex; align-items: center; gap: 7px;">
+                        <svg class="icon" style="color: #059669; width: 15px; height: 15px;" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.48 12H2"/></svg>
+                        <span style="font-size: 12px; font-weight: 600; color: #0f172a;">Service Status</span>
+                    </div>
+                    <span id="service-status-badge" style="padding: 2px 8px; font-size: 11px; font-weight: 500; background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; border-radius: 4px; display: flex; align-items: center; gap: 4px;">
+                        <svg class="icon" style="width: 12px; height: 12px;" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+                        <span>Service Online</span>
+                    </span>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; padding-top: 7px; border-top: 1px solid #f1f5f9;">
+                    <div style="display: flex; align-items: flex-start; gap: 6px;">
+                        <svg class="icon" style="color: #94a3b8; margin-top: 2px;" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg>
+                        <div>
+                            <span style="display: block; font-size: 11px; color: #64748b;">Active Ports:</span>
+                            <span id="active-ports-text" class="mono" style="font-weight: 600; color: #0f172a;">4466, 4477</span>
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: flex-start; gap: 6px;">
+                        <svg class="icon" style="color: #94a3b8; margin-top: 2px;" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg>
+                        <div>
+                            <span style="display: block; font-size: 11px; color: #64748b;">Local Network:</span>
+                            <span id="local-ip-text" class="mono" style="font-weight: 600; color: #2563eb; cursor: pointer;" title="Click to copy IP" onclick="copyLanIp()">192.168.100.160</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 2: Node.js Runtime & Auto-Updater -->
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 11px 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: flex; flex-direction: column; gap: 9px;">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                    <div style="display: flex; align-items: center; gap: 7px;">
+                        <svg class="icon" style="color: #475569;" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>
+                        <span style="font-size: 12px; font-weight: 600; color: #0f172a;">Node.js Runtime & Auto-Updater</span>
+                    </div>
+                    <span id="node-ver-pill" class="mono" style="font-size: 11px; color: #64748b; background: #f8fafc; padding: 1px 6px; border: 1px solid #e2e8f0; border-radius: 4px;">v26.12.0</span>
+                </div>
+
+                <!-- Node Info Alert Banner -->
+                <div id="node-banner" style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 4px; padding: 8px 10px; display: flex; align-items: flex-start; gap: 8px; font-size: 12px;">
+                    <svg id="node-banner-icon" class="icon" style="color: #d97706; margin-top: 1px;" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                    <div id="node-banner-text" style="color: #334155; flex: 1; line-height: 1.4;">
+                        <strong style="color: #92400e;">Node.js v26.12.0 installed.</strong> Update available (v26.13.0)
+                    </div>
+                </div>
+
+                <!-- Progress Bar (Visible during download) -->
+                <div id="update-progress-container" style="display: none; flex-direction: column; gap: 4px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 11px; color: #64748b;">
+                        <span id="update-status-text">Downloading official installer...</span>
+                        <span id="update-percent" class="mono" style="font-weight: 600;">0%</span>
+                    </div>
+                    <div style="width: 100%; height: 6px; background-color: #f1f5f9; border-radius: 3px; overflow: hidden; border: 1px solid #e2e8f0;">
+                        <div id="update-bar" style="width: 0%; height: 100%; background-color: #005fb8; transition: width 0.15s ease;"></div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <button id="update-btn" onclick="startNodeUpdate()" class="btn-transition" style="padding: 6px 14px; font-size: 12px; font-weight: 600; background-color: #005fb8; color: #ffffff; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 6px;" onmouseover="this.style.backgroundColor='#0052a3'" onmouseout="this.style.backgroundColor='#005fb8'">
+                        <svg class="icon" style="width: 13px; height: 13px;" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                        <span id="update-btn-label">Update to v26.13.0</span>
+                    </button>
+
+                    <button id="refresh-btn" onclick="refreshNodeStatus()" class="btn-transition" style="padding: 6px 12px; font-size: 12px; font-weight: 500; background-color: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 6px;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='#ffffff'">
+                        <svg class="icon" style="width: 13px; height: 13px; color: #64748b;" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+                        <span>Refresh Status</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Card 3: Integration & Preferences -->
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 11px 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: flex; flex-direction: column; gap: 7px;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <svg class="icon" style="color: #64748b;" viewBox="0 0 24 24"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="1" x2="7" y1="14" y2="14"/><line x1="9" x2="15" y1="8" y2="8"/><line x1="17" x2="23" y1="16" y2="16"/></svg>
+                    <span style="font-size: 12px; font-weight: 600; color: #0f172a;">Integration & Preferences</span>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 3px; font-size: 12px;">
+                    <label style="display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-radius: 4px; cursor: pointer;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <svg class="icon" style="color: #94a3b8;" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/></svg>
+                            <span style="color: #334155;">Hide to System Tray instead of closing</span>
+                        </div>
+                        <input id="pref-tray" type="checkbox" onchange="savePreference('hide_to_tray', this.checked)" style="width: 16px; height: 16px; cursor: pointer; accent-color: #005fb8; margin: 0 4px 0 12px; flex-shrink: 0;" checked>
+                    </label>
+
+                    <label style="display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-radius: 4px; cursor: pointer;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <svg class="icon" style="color: #94a3b8;" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
+                            <span style="color: #334155;">Start FlashX with Windows</span>
+                        </div>
+                        <input id="pref-startup" type="checkbox" onchange="savePreference('start_with_windows', this.checked)" style="width: 16px; height: 16px; cursor: pointer; accent-color: #005fb8; margin: 0 4px 0 12px; flex-shrink: 0;">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Primary CTA Button -->
+            <button onclick="openWebDashboard()" class="btn-transition" style="width: 100%; padding: 10px 16px; background-color: #0f172a; color: #ffffff; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.12);" onmouseover="this.style.backgroundColor='#000000'" onmouseout="this.style.backgroundColor='#0f172a'">
+                <svg class="icon" style="color: #cbd5e1; width: 16px; height: 16px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                <span style="letter-spacing: 0.01em;">Open Web Dashboard</span>
+                <svg class="icon" style="color: #94a3b8; width: 13px; height: 13px; margin-left: 2px;" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+            </button>
+
+            <!-- Secondary Actions -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <button id="view-logs-btn" onclick="toggleSideLogs()" class="btn-transition" style="padding: 7px 12px; background-color: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='#ffffff'">
+                    <svg class="icon" style="color: #64748b;" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                    <span id="view-logs-label">View Logs</span>
+                </button>
+
+                <button onclick="killNodeProcesses()" class="btn-transition" style="padding: 7px 12px; background-color: #ffffff; color: #dc2626; border: 1px solid #fecaca; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px;" onmouseover="this.style.backgroundColor='#fef2f2'" onmouseout="this.style.backgroundColor='#ffffff'">
+                    <svg class="icon" style="color: #dc2626;" viewBox="0 0 24 24"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+                    <span>Kill Node Processes</span>
+                </button>
+            </div>
+
+        </main>
+
+        <!-- Right Side: Dedicated Live Logs & Console Panel (Roomy Side Drawer) -->
+        <aside id="side-logs-panel">
+            <!-- Terminal Header -->
+            <div style="height: 38px; min-height: 38px; background-color: #1e293b; border-bottom: 1px solid #334155; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;">
+                <div style="display: flex; align-items: center; gap: 6px; color: #f8fafc; font-size: 12px; font-weight: 600;">
+                    <svg class="icon" style="color: #38bdf8;" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+                    <span>Live Console & Logs</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <button onclick="clearLogs()" title="Clear Console" style="padding: 3px 8px; font-size: 10px; background: #334155; color: #cbd5e1; border-radius: 3px; cursor: pointer; border: none;" onmouseover="this.style.backgroundColor='#475569'" onmouseout="this.style.backgroundColor='#334155'">Clear</button>
+                    <button onclick="openFullLogFile()" title="Open Full Log in Editor" style="padding: 3px 8px; font-size: 10px; background: #334155; color: #cbd5e1; border-radius: 3px; cursor: pointer; border: none;" onmouseover="this.style.backgroundColor='#475569'" onmouseout="this.style.backgroundColor='#334155'">File ↗</button>
+                    <button onclick="toggleSideLogs(false)" title="Close Logs" style="padding: 2px 8px; font-size: 12px; background: transparent; color: #94a3b8; cursor: pointer; border: none;" onmouseover="this.style.color='#ffffff'" onmouseout="this.style.color='#94a3b8'">✕</button>
+                </div>
+            </div>
+
+            <!-- Terminal Output Stream -->
+            <div id="side-logs-content" style="flex: 1; overflow-y: auto; padding: 12px; font-family: 'Cascadia Code', 'Consolas', monospace; font-size: 11px; line-height: 1.6; color: #e2e8f0;">
+                <div style="color: #94a3b8;">[<span id="init-time">17:40:02</span>] Initializing FlashX Core Engine...</div>
+                <div style="color: #34d399;">[<span id="listen-time">17:40:03</span>] Service listening on port <span id="log-ports">4466, 4477</span></div>
+                <div style="color: #38bdf8;">[<span id="bind-time">17:40:05</span>] Local network binding established at <span id="log-ip">192.168.100.160</span></div>
+                <div id="side-log-append-point"></div>
+            </div>
+        </aside>
+
+    </div>
+
+    <!-- Windows Native StatusBar Footer (Left-Aligned 'Online' + Responsive Toast, Pinned Bottom, No CPU/RAM) -->
+    <footer style="height: 28px; min-height: 28px; background-color: #f3f3f3; border-top: 1px solid #e2e8f0; padding: 0 14px; display: flex; align-items: center; font-size: 11px; color: #64748b; gap: 8px; flex-shrink: 0; box-sizing: border-box;">
+        <span style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+            <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background-color: #059669; box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.25);"></span>
+            <span style="color: #334155; font-weight: 600;">Online</span>
+        </span>
+        <!-- Dynamic Toast Notification (No dangling pipe when idle) -->
+        <span id="toast-sep" style="color: #cbd5e1; display: none;">|</span>
+        <span id="toast-message" style="color: #2563eb; font-weight: 500; opacity: 0; transition: opacity 0.25s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+        </span>
+    </footer>
+
+    <script>
+        let appState = {
+            port_a: 4466,
+            port_b: 4477,
+            lan_ip: "127.0.0.1",
+            node_installed: true,
+            node_version: "v26.12.0",
+            latest_version: "v26.13.0",
+            update_available: false,
+            hide_to_tray: true,
+            start_with_windows: false
+        };
+
+        let isSideLogsOpen = false;
+        let toastTimer = null;
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-message');
+            const sep = document.getElementById('toast-sep');
+            if (!toast) return;
+
+            toast.textContent = msg;
+            toast.style.opacity = '1';
+            if (sep) sep.style.display = 'inline';
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => {
+                    if (sep && toast.style.opacity === '0') sep.style.display = 'none';
+                }, 250);
+            }, 3000);
+        }
+
+        function appendLog(text, color = '#cbd5e1') {
+            const point = document.getElementById('side-log-append-point');
+            if (!point) return;
+            const time = new Date().toLocaleTimeString();
+            const div = document.createElement('div');
+            div.style.color = color;
+            div.innerHTML = `[${time}] ${text}`;
+            point.appendChild(div);
+            point.parentElement.scrollTop = point.parentElement.scrollHeight;
+        }
+
+        function clearLogs() {
+            const point = document.getElementById('side-log-append-point');
+            if (point) point.innerHTML = '';
+            showToast('Console cleared');
+        }
+
+        function openFullLogFile() {
+            showToast('Opening log file...');
+            appendLog('Opening log file in default editor', '#38bdf8');
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.open_log_file();
+            }
+        }
+
+        function copyLanIp() {
+            const ip = document.getElementById('local-ip-text').textContent;
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.copy_to_clipboard(ip);
+            } else {
+                navigator.clipboard.writeText(ip);
+            }
+            showToast('IP copied to clipboard!');
+            appendLog(`Copied LAN IP: ${ip}`, '#60a5fa');
+        }
+
+        function toggleSideLogs(forceState) {
+            const panel = document.getElementById('side-logs-panel');
+            const mainCol = document.getElementById('left-main-column');
+            const btnLabel = document.getElementById('view-logs-label');
+            if (!panel || !mainCol) return;
+
+            if (typeof forceState === 'boolean') {
+                isSideLogsOpen = forceState;
+            } else {
+                isSideLogsOpen = !isSideLogsOpen;
+            }
+
+            if (isSideLogsOpen) {
+                panel.style.display = 'flex';
+                mainCol.classList.add('logs-open');
+                if (btnLabel) btnLabel.textContent = 'Hide Logs';
+                showToast('Logs panel expanded');
+            } else {
+                panel.style.display = 'none';
+                mainCol.classList.remove('logs-open');
+                if (btnLabel) btnLabel.textContent = 'View Logs';
+                showToast('Logs panel collapsed');
+            }
+
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.toggle_logs_panel(isSideLogsOpen);
+            }
+        }
+
+        function openWebDashboard() {
+            showToast('Opening dashboard...');
+            appendLog('Opening Web Dashboard in default browser', '#38bdf8');
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.open_dashboard();
+            } else {
+                window.open(`http://localhost:${appState.port_a}/`, '_blank');
+            }
+        }
+
+        function killNodeProcesses() {
+            showToast('Terminating Node instances...');
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.kill_node_processes().then(count => {
+                    showToast(`Killed ${count} Node process(es)!`);
+                    appendLog(`Emergency kill executed. Terminated ${count} process(es)`, '#f87171');
+                });
+            } else {
+                setTimeout(() => {
+                    showToast('Node processes killed!');
+                    appendLog('Emergency kill executed. Terminated 2 process(es)', '#f87171');
+                }, 400);
+            }
+        }
+
+        function refreshNodeStatus() {
+            showToast('Checking Node.js status...');
+            const btn = document.getElementById('refresh-btn');
+            btn.disabled = true;
+            btn.style.opacity = '0.7';
+
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.refresh_node_status().then(info => {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    applyNodeInfo(info);
+                    showToast('Node.js check complete');
+                    appendLog(`Checked Node.js: Local ${info.local_version || 'None'}, Latest ${info.latest_version}`, '#34d399');
+                }).catch(() => {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                });
+            } else {
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    showToast('Telemetry refreshed');
+                    appendLog('Telemetry & node runtime verified', '#34d399');
+                }, 500);
+            }
+        }
+
+        function startNodeUpdate() {
+            const btn = document.getElementById('update-btn');
+            const progressContainer = document.getElementById('update-progress-container');
+            const progressBar = document.getElementById('update-bar');
+            const progressPercent = document.getElementById('update-percent');
+            const statusText = document.getElementById('update-status-text');
+
+            btn.disabled = true;
+            btn.style.opacity = '0.5';
+            btn.style.cursor = 'not-allowed';
+            progressContainer.style.display = 'flex';
+            statusText.textContent = 'Downloading official installer...';
+            showToast('Downloading Node.js...');
+
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.start_node_update();
+            } else {
+                let pct = 0;
+                const timer = setInterval(() => {
+                    pct += 15;
+                    if (pct >= 100) {
+                        pct = 100;
+                        clearInterval(timer);
+                        progressBar.style.width = '100%';
+                        progressPercent.textContent = '100%';
+                        statusText.textContent = 'Installer launched!';
+                        showToast('Installer launched!');
+                        appendLog('Node.js installer launched successfully', '#34d399');
+                        setTimeout(() => {
+                            btn.style.display = 'none';
+                            progressContainer.style.display = 'none';
+                        }, 1200);
+                    } else {
+                        progressBar.style.width = pct + '%';
+                        progressPercent.textContent = pct + '%';
+                    }
+                }, 200);
+            }
+        }
+
+        window.onNodeDownloadProgress = function(pct) {
+            const progressBar = document.getElementById('update-bar');
+            const progressPercent = document.getElementById('update-percent');
+            const statusText = document.getElementById('update-status-text');
+            const btn = document.getElementById('update-btn');
+            const progressContainer = document.getElementById('update-progress-container');
+
+            progressBar.style.width = pct + '%';
+            progressPercent.textContent = Math.round(pct) + '%';
+
+            if (pct >= 100) {
+                statusText.textContent = 'Installer launched!';
+                showToast('Installer launched!');
+                appendLog('Node.js installer downloaded & launched', '#34d399');
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    btn.style.cursor = 'pointer';
+                    progressContainer.style.display = 'none';
+                }, 2500);
+            }
+        };
+
+        function savePreference(key, value) {
+            showToast('Preference saved');
+            appendLog(`Preference '${key}' set to ${value}`, '#94a3b8');
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.set_preference(key, value);
+            }
+        }
+
+        function handleMinimize() {
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.minimize_window();
+            }
+        }
+
+        function handleClose() {
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.close_window();
+            } else {
+                window.close();
+            }
+        }
+
+        function applyNodeInfo(info) {
+            const banner = document.getElementById('node-banner');
+            const bannerText = document.getElementById('node-banner-text');
+            const bannerIcon = document.getElementById('node-banner-icon');
+            const updateBtn = document.getElementById('update-btn');
+            const updateBtnLabel = document.getElementById('update-btn-label');
+            const verPill = document.getElementById('node-ver-pill');
+
+            const installed = info.installed;
+            const localV = info.local_version || "Not detected";
+            const latestV = info.latest_version || "Latest";
+            const updateAvail = info.update_available;
+
+            verPill.textContent = localV;
+
+            if (!installed) {
+                banner.style.backgroundColor = '#fef2f2';
+                banner.style.borderColor = '#fecaca';
+                bannerIcon.style.color = '#dc2626';
+                bannerText.innerHTML = `<strong style="color: #b91c1c;">Node.js is not installed.</strong> Required to bundle and host apps.`;
+                updateBtn.style.display = 'flex';
+                updateBtnLabel.textContent = `Download & Install Node.js`;
+            } else if (updateAvail) {
+                banner.style.backgroundColor = '#fffbeb';
+                banner.style.borderColor = '#fde68a';
+                bannerIcon.style.color = '#d97706';
+                bannerText.innerHTML = `<strong style="color: #92400e;">Node.js ${localV} installed.</strong> Update available (${latestV})`;
+                updateBtn.style.display = 'flex';
+                updateBtnLabel.textContent = `Update to ${latestV}`;
+            } else {
+                banner.style.backgroundColor = '#ecfdf5';
+                banner.style.borderColor = '#a7f3d0';
+                bannerIcon.style.color = '#059669';
+                bannerText.innerHTML = `<strong style="color: #047857;">Node.js ${localV} is up to date!</strong> Running latest official release.`;
+                updateBtn.style.display = 'none';
+            }
+        }
+
+        // Fast state initialization
+        window.addEventListener('pywebviewready', () => {
+            if (window.pywebview && window.pywebview.api) {
+                window.pywebview.api.get_state().then(state => {
+                    appState = state;
+                    document.getElementById('active-ports-text').textContent = `${state.port_a}, ${state.port_b}`;
+                    document.getElementById('local-ip-text').textContent = state.lan_ip;
+                    document.getElementById('log-ports').textContent = `${state.port_a}, ${state.port_b}`;
+                    document.getElementById('log-ip').textContent = state.lan_ip;
+                    document.getElementById('pref-tray').checked = state.settings.hide_to_tray !== false;
+                    document.getElementById('pref-startup').checked = !!state.settings.start_with_windows;
+                    applyNodeInfo(state.node_info);
+                });
+            }
+        });
+
+        // Set initial timestamps
+        const now = new Date();
+        document.getElementById('init-time').textContent = now.toLocaleTimeString();
+        document.getElementById('listen-time').textContent = new Date(now.getTime() + 1000).toLocaleTimeString();
+        document.getElementById('bind-time').textContent = new Date(now.getTime() + 2000).toLocaleTimeString();
+    </script>
+</body>
+</html>

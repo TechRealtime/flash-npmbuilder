@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon_dashboard.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#090a0f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FlashX npmBuilder</title>
+    <script>
+      (function() {
+        var theme = localStorage.getItem("skynode_theme") || "dark";
+        if (theme === "dark") {
+          document.documentElement.classList.add("dark");
+          document.documentElement.classList.remove("light");
+        } else {
+          document.documentElement.classList.remove("dark");
+          document.documentElement.classList.add("light");
+        }
+      })();
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function() {
+          var prevVer = localStorage.getItem("flashx_ui_version");
+          var curVer = "1.5.0";
+          navigator.serviceWorker.register("/sw.js?v=" + curVer).then(function(reg) {
+            reg.update().catch(function() {});
+          }).catch(function() {});
+          if (prevVer && prevVer !== curVer) {
+            localStorage.setItem("flashx_ui_version", curVer);
+            if (window.caches) {
+              caches.keys().then(function(keys) {
+                return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+              }).then(function() {
+                window.location.reload();
+              });
+            } else {
+              window.location.reload();
+            }
+          } else {
+            localStorage.setItem("flashx_ui_version", curVer);
+          }
+        });
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

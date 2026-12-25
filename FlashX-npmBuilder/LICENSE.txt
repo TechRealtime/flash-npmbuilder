@@ -1,0 +1,26 @@
+FlashX npmBuilder - End User License Agreement & Terms of Service
+Version 1.1.0
+Copyright (c) 2026 FlashX Systems. All rights reserved.
+
+PLEASE READ THIS AGREEMENT CAREFULLY BEFORE INSTALLING OR USING FLASHX NPMBUILDER.
+
+1. GRANT OF LICENSE
+FlashX Systems grants you a personal, non-exclusive, royalty-free, perpetual license to install and use FlashX npmBuilder on your computers for personal, educational, research, and commercial development workflows.
+
+2. LOCAL RUNTIME & PRIVACY GUARANTEE
+FlashX npmBuilder operates strictly on your local machine and local area network (LAN).
+- All source files, builds, artifacts, and node_modules remain strictly confidential on your computer.
+- FlashX npmBuilder does NOT transmit your source code, environment secrets, or compiled assets to external third-party servers.
+- Cloudflare Pages deployments are initiated strictly upon your explicit user request and utilize your own encrypted API tokens stored locally on your machine.
+
+3. NODE.JS RUNTIME DEPENDENCY
+FlashX npmBuilder bundles its own embedded core application runtime. If a compatible Node.js environment is not detected on your system, FlashX npmBuilder provides built-in assisted automated installation of official Node.js binaries directly from nodejs.org with your explicit confirmation.
+
+4. SYSTEM TRAY & BACKGROUND SERVICE
+FlashX npmBuilder includes an optional background service with system tray integration designed to keep your live local previews responsive and facilitate multi-device LAN previews. You may toggle automatic startup or exit the service at any time via the System Tray menu or Desktop Engine Manager.
+
+5. DISCLAIMER OF WARRANTIES
+FlashX npmBuilder is provided "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY.
+
+6. ACCEPTANCE
+By clicking "I accept the agreement" and proceeding with the installation, you acknowledge that you have read, understood, and agreed to be bound by these terms.
