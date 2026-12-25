@@ -122,6 +122,8 @@ export default function DropZoneCard({
   progress,
   progressStatus,
   activeProject,
+  lanIp = null,
+  lanIps = [],
   persistenceMode = "keep",
   isDeployingCF,
   onChangePersistenceMode,
@@ -143,18 +145,38 @@ export default function DropZoneCard({
   const [showQrModal, setShowQrModal] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [inlineQrUrl, setInlineQrUrl] = useState("");
+  const [selectedLanIp, setSelectedLanIp] = useState("");
   const zipInputRef = useRef(null);
   const folderInputRef = useRef(null);
   const updateInputRef = useRef(null);
 
+  // Live reactive LAN adapter list — adapts automatically when switching Wi-Fi / Hotspot / Ethernet
+  const availableLanIps =
+    Array.isArray(lanIps) && lanIps.length > 0
+      ? lanIps
+      : lanIp || api.lanIp
+      ? [lanIp || api.lanIp]
+      : [];
+
+  useEffect(() => {
+    if (selectedLanIp && !availableLanIps.includes(selectedLanIp)) {
+      setSelectedLanIp("");
+    }
+  }, [lanIp, lanIps, selectedLanIp]);
+
+  const effectiveLanIp =
+    selectedLanIp && availableLanIps.includes(selectedLanIp)
+      ? selectedLanIp
+      : lanIp || api.lanIp || availableLanIps[0] || "";
+
   // Dynamically compute active LAN URL reflecting any live Wi-Fi / IP changes automatically
   const currentLanUrl = activeProject
-    ? (api.lanIp && activeProject.id
-        ? `http://${api.lanIp}:${api.portA || 4466}/preview/${activeProject.id}/`
-        : activeProject.lan_url)
+    ? effectiveLanIp && activeProject.id
+      ? `http://${effectiveLanIp}:${api.portA || 4466}/preview/${activeProject.id}/`
+      : activeProject.lan_url
     : "";
 
-  // Auto-generate inline QR data URL for instant camera scan on build complete
+  // Auto-generate inline QR and keep open QR modal live whenever LAN IP changes
   useEffect(() => {
     const targetUrl = currentLanUrl || activeProject?.lan_url;
     if (targetUrl) {
@@ -168,10 +190,23 @@ export default function DropZoneCard({
       })
         .then((url) => setInlineQrUrl(url))
         .catch(() => {});
+
+      if (showQrModal) {
+        QRCode.toDataURL(targetUrl, {
+          margin: 2,
+          width: 260,
+          color: {
+            dark: "#09090b",
+            light: "#ffffff",
+          },
+        })
+          .then((url) => setQrDataUrl(url))
+          .catch(() => {});
+      }
     } else {
       setInlineQrUrl("");
     }
-  }, [activeProject, currentLanUrl]);
+  }, [activeProject, currentLanUrl, showQrModal]);
 
   const handleOpenQr = async () => {
     const targetUrl = currentLanUrl || activeProject?.lan_url;
@@ -917,13 +952,45 @@ export default function DropZoneCard({
               )}
             </div>
 
-            <div className="space-y-1 w-full">
-              <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-semibold block truncate px-2.5 py-1 rounded bg-zinc-100 dark:bg-zinc-800/60">
+            <div className="space-y-2 w-full">
+              <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-semibold block truncate px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/60 select-all">
                 {currentLanUrl || activeProject?.lan_url}
               </span>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed pt-1">
-                Scan with your phone or tablet on the same Wi-Fi / Local Network for mobile live testing.
+
+              {availableLanIps.length > 1 && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
+                  {availableLanIps.map((ip) => (
+                    <button
+                      key={ip}
+                      type="button"
+                      onClick={() => setSelectedLanIp(ip)}
+                      className={`px-2 py-0.5 rounded-md font-mono text-[10px] border transition-colors cursor-pointer ${
+                        ip === effectiveLanIp
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-blue-400"
+                      }`}
+                    >
+                      {ip}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                Updates automatically when your Wi-Fi or network changes.
               </p>
+
+              <div className="text-left p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[10.5px] text-zinc-600 dark:text-zinc-300 space-y-1 leading-snug">
+                <p className="font-semibold text-amber-600 dark:text-amber-400">
+                  Mobile Hotspot Note
+                </p>
+                <p>
+                  • Turn off VPN if a tunnel IP (e.g. <code>10.x</code>) overrides your Wi-Fi IP, or pick your <code>192.168.x</code> adapter above.
+                </p>
+                <p>
+                  • If the <b>same phone hosting the hotspot</b> cannot open the QR link, your phone OS isolates hotspot client traffic from itself — open it from another device on the hotspot, or use a shared Wi-Fi router / Cloudflare URL.
+                </p>
+              </div>
             </div>
 
             <button

@@ -198,16 +198,77 @@ def allocate_additional_port(active_ports: Optional[List[int]] = None) -> int:
         base += 1
     return base
 
-def get_lan_ip() -> str:
-    """Retrieve the real LAN IPv4 address for multi-device network preview."""
+def get_all_lan_ips() -> List[str]:
+    """
+    Returns active non-loopback IPv4 addresses sorted by likelihood of being
+    a real Wi-Fi / Hotspot / Ethernet LAN adapter (avoiding VPN/virtual adapters first).
+    """
+    candidates: List[Tuple[int, str]] = []
+    vpn_or_virtual_keywords = (
+        "tun", "tap", "wg", "wireguard", "warp", "tailscale", "zerotier",
+        "vethernet", "hyper-v", "wsl", "vmware", "virtualbox", "vbox",
+        "radmin", "hamachi", "nord", "proton", "openvpn", "cisco", "forti", "ppp", "loopback"
+    )
+    preferred_keywords = ("wi-fi", "wifi", "wlan", "wireless", "ethernet", "lan", "local area")
+
+    try:
+        import psutil
+        stats = psutil.net_if_stats()
+        addrs = psutil.net_if_addrs()
+        for iface, addr_list in addrs.items():
+            st = stats.get(iface)
+            if st and not st.isup:
+                continue
+            low_name = iface.lower()
+            is_virtual = any(k in low_name for k in vpn_or_virtual_keywords)
+            is_pref = any(k in low_name for k in preferred_keywords)
+            for snic in addr_list:
+                if snic.family == socket.AF_INET:
+                    ip = snic.address
+                    if not ip or ip.startswith("127.") or ip.startswith("169.254."):
+                        continue
+                    score = 0
+                    if is_virtual:
+                        score -= 100
+                    if is_pref:
+                        score += 50
+                    if ip.startswith("192.168."):
+                        score += 40
+                        # Typical Android/Windows hotspot subnets
+                        if ip.startswith("192.168.43.") or ip.startswith("192.168.137."):
+                            score += 10
+                    elif ip.startswith("172.20.10."):  # Typical iPhone Personal Hotspot subnet
+                        score += 45
+                    elif ip.startswith("10."):
+                        score += 15 if not is_virtual else -50
+                    elif ip.startswith("172."):
+                        score += 20
+                    candidates.append((score, ip))
+    except Exception:
+        pass
+
+    # Fallback via UDP outbound check
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            # Connecting to a public DNS does not actually send packets, but forces the OS
-            # to choose the appropriate outbound interface IP
             s.connect(("8.8.8.8", 80))
-            return s.getsockname()[0]
+            udp_ip = s.getsockname()[0]
+            if udp_ip and not udp_ip.startswith("127.") and all(ip != udp_ip for _, ip in candidates):
+                candidates.append((10, udp_ip))
     except Exception:
-        return "127.0.0.1"
+        pass
+
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    result: List[str] = []
+    for _, ip in candidates:
+        if ip not in result:
+            result.append(ip)
+    return result or ["127.0.0.1"]
+
+
+def get_lan_ip() -> str:
+    """Retrieve the best real LAN IPv4 address dynamically (ignoring VPN/virtual tunnels when Wi-Fi/Hotspot exists)."""
+    ips = get_all_lan_ips()
+    return ips[0] if ips else "127.0.0.1"
 
 def get_cache_stats() -> Dict[str, Any]:
     """Calculate storage consumed by global npm and project smart caches."""

@@ -1,5 +1,5 @@
-// FlashX npmBuilder Service Worker v1.5.0 - Enables Chrome Native PWA Installation without stale caches
-const CACHE_NAME = 'flashx-pwa-v1.5.0';
+// FlashX npmBuilder Service Worker v1.6.0 - Enables Chrome Native PWA Installation without stale caches
+const CACHE_NAME = 'flashx-pwa-v1.6.0';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

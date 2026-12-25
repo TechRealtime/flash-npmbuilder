@@ -178,7 +178,7 @@ class FlashXGUI:
         ver_frame.pack(side="left")
         lbl_ver = tk.Label(
             ver_frame,
-            text="v1.5",
+            text="v1.6",
             font=("Segoe UI", 8, "bold"),
             fg="#64748b",
             bg="#f1f5f9"

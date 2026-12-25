@@ -1,6 +1,6 @@
-; Script generated for FlashX npmBuilder v1.5.0 Inno Setup Installer
+; Script generated for FlashX npmBuilder v1.6.0 Inno Setup Installer
 #define MyAppName "FlashX npmBuilder"
-#define MyAppVersion "1.5.0"
+#define MyAppVersion "1.6.0"
 #define MyAppPublisher "Tech Realtime & FlashX Systems"
 #define MyAppURL "https://github.com/TechRealtime/flash-npmbuilder"
 #define MyAppExeName "FlashXService.exe"
@@ -19,7 +19,7 @@ DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 LicenseFile=C:\Intel\Antigraity\FlashX npmBuilder\LICENSE.txt
 OutputDir=C:\Intel\Antigraity\FlashX npmBuilder\installer_output
-OutputBaseFilename=FlashX_npmBuilder_Setup_v1.5.0
+OutputBaseFilename=FlashX_npmBuilder_Setup_v1.6.0
 SetupIconFile=C:\Intel\Antigraity\FlashX npmBuilder\Icons\installer_icon_16x16-to-256x256_multilayer_ico.ico
 UninstallDisplayIcon={app}\Icons\uninstaller_icon_16x16-to-256x256_multilayer_ico.ico
 Compression=lzma2/max
@@ -35,13 +35,13 @@ MinVersion=10.0
 SetupMutex=Global\FlashX_npmBuilder_Setup_Mutex
 
 ; Complete PE Version Information (Satisfies Windows Defender & SmartScreen)
-VersionInfoVersion=1.5.0.0
+VersionInfoVersion=1.6.0.0
 VersionInfoCompany=Tech Realtime & FlashX Systems
 VersionInfoDescription=FlashX npmBuilder Setup
-VersionInfoTextVersion=1.5.0.0
+VersionInfoTextVersion=1.6.0.0
 VersionInfoCopyright=Copyright (C) 2026 Tech Realtime & FlashX Systems
 VersionInfoProductName=FlashX npmBuilder
-VersionInfoProductVersion=1.5.0.0
+VersionInfoProductVersion=1.6.0.0
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

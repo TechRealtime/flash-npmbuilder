@@ -16,7 +16,7 @@ if "--gui" in sys.argv:
         try:
             import ctypes
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("FlashX.npmBuilder.Manager.1.5")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("FlashX.npmBuilder.Manager.1.6")
             user32 = ctypes.windll.user32
             for title in ["FlashX npmBuilder Manager", "FlashX npmBuilder Engine Manager"]:
                 hwnd = user32.FindWindowW(None, title)
@@ -143,8 +143,8 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 
 from config import (
     ensure_directories, clean_temp_dir, select_dual_ports, allocate_additional_port,
-    load_settings, save_settings, load_builds, get_lan_ip, get_cache_stats, clear_all_caches,
-    BUILDS_DIR, TEMP_DIR, LOG_FILE
+    load_settings, save_settings, load_builds, get_lan_ip, get_all_lan_ips,
+    get_cache_stats, clear_all_caches, BUILDS_DIR, TEMP_DIR, LOG_FILE
 )
 
 # Ensure AppData folders exist immediately before any log handler or file is opened
@@ -203,7 +203,7 @@ logger.info(f"Mutual Handshake Session Token Created.")
 # ==========================================
 # PORT A: Main Application Server
 # ==========================================
-app_a = FastAPI(title="FlashX npmBuilder Main Server", version="1.5.0")
+app_a = FastAPI(title="FlashX npmBuilder Main Server", version="1.6.0")
 
 # CORS setup for localhost & frontend dev/prod
 app_a.add_middleware(
@@ -321,6 +321,7 @@ async def probe_endpoint(request: Request):
     additional = settings.get("additional_ports", [])
     all_ports = [selected_port_a, selected_port_b] + additional
     current_lan = get_lan_ip()
+    all_lans = get_all_lan_ips()
 
     return {
         "app": "FlashX_npmBuilder",
@@ -329,6 +330,7 @@ async def probe_endpoint(request: Request):
         "port_b": selected_port_b,
         "active_ports": all_ports,
         "lan_ip": current_lan,
+        "lan_ips": all_lans,
         "session_token": session_token
     }
 
@@ -890,7 +892,7 @@ async def session_handoff(request: Request):
 def create_dynamic_worker_app(port: int, session_id: str):
     from build_manager import BuildManager
     worker_mgr = BuildManager()
-    worker_app = FastAPI(title=f"FlashX Dynamic Worker {port}", version="1.5.0")
+    worker_app = FastAPI(title=f"FlashX Dynamic Worker {port}", version="1.6.0")
 
     worker_app.add_middleware(
         CORSMiddleware,
@@ -918,7 +920,8 @@ def create_dynamic_worker_app(port: int, session_id: str):
             "port_a": port,
             "port_b": selected_port_b,
             "active_ports": [selected_port_a, selected_port_b, port],
-            "lan_ip": lan_ip,
+            "lan_ip": get_lan_ip(),
+            "lan_ips": get_all_lan_ips(),
             "session_token": session_token,
             "is_dynamic_worker": True
         }
@@ -1178,7 +1181,7 @@ def main():
 
     # Open dashboard in browser with version cache-buster (suppressed in silent/background mode)
     if "--silent" not in sys.argv and "--no-browser" not in sys.argv:
-        threading.Timer(1.2, lambda: webbrowser.open(f"http://localhost:{selected_port_a}/?v=1.5.0")).start()
+        threading.Timer(1.2, lambda: webbrowser.open(f"http://localhost:{selected_port_a}/?v=1.6.0")).start()
 
     try:
         asyncio.run(run_servers())

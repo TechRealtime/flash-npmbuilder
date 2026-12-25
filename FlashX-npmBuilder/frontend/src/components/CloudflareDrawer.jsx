@@ -26,9 +26,12 @@ export default function CloudflareDrawer({
   cfStatus,
   cfProjects = [],
   isLoggingIn,
+  isLoggingOut = false,
+  loginMode = "device",
   loginMessage,
   onRefreshStatus,
   onLogin,
+  onCancelLogin,
   onLogout,
   enableAnimations = true,
 }) {
@@ -38,14 +41,22 @@ export default function CloudflareDrawer({
     return (localStorage.getItem("flashx_cf_hide_creds") || localStorage.getItem("skynode_cf_hide_creds")) === "true";
   });
 
-  // Direct API Token Connection State
-  const [showTokenForm, setShowTokenForm] = useState(false);
+  // 3-Option Auth Mode Selector ("device" | "token" | "oauth_link")
+  const [authOption, setAuthOption] = useState("device");
+  const [copiedAuthField, setCopiedAuthField] = useState("");
   const [tokenInput, setTokenInput] = useState("");
   const [accountIdInput, setAccountIdInput] = useState("");
   const [isSavingToken, setIsSavingToken] = useState(false);
   const [tokenMsg, setTokenMsg] = useState("");
   const [cfSearch, setCfSearch] = useState("");
   const [copiedProject, setCopiedProject] = useState(null);
+
+  const handleCopyAuthField = (key, value) => {
+    if (!value) return;
+    navigator.clipboard.writeText(value);
+    setCopiedAuthField(key);
+    setTimeout(() => setCopiedAuthField(""), 1800);
+  };
 
   const filteredCfProjects = cfProjects.filter((p) => {
     const q = cfSearch.trim().toLowerCase();
@@ -74,7 +85,6 @@ export default function CloudflareDrawer({
       const res = await api.setCFToken(tokenInput.trim(), accountIdInput.trim());
       if (res.logged_in) {
         setTokenMsg("Connected successfully!");
-        setShowTokenForm(false);
         setTokenInput("");
         setAccountIdInput("");
         if (onRefreshStatus) onRefreshStatus();
@@ -231,136 +241,280 @@ export default function CloudflareDrawer({
 
                   <button
                     onClick={onLogout}
+                    disabled={isLoggingOut}
                     title="Logout from Cloudflare"
-                    className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-medium transition-colors cursor-pointer"
+                    className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-medium transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Logout</span>
+                    {isLoggingOut ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Logging out...</span>
+                      </>
+                    ) : (
+                      <>
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>Logout</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
             ) : (
               <div className="space-y-3">
                 <p className="text-xs text-zinc-500 leading-relaxed">
-                  Click the button below to authorize with Cloudflare. A browser authentication window will launch automatically.
+                  Choose any Cloudflare login method below. FlashX never forces an unexpected external window.
                 </p>
 
-                <button
-                  onClick={onLogin}
-                  disabled={isLoggingIn}
-                  className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-sm transition-all disabled:opacity-60 cursor-pointer"
-                >
-                  {isLoggingIn ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Authorization in progress...</span>
-                    </>
-                  ) : (
-                    <>
-                      <LogIn className="w-4 h-4" />
-                      <span>Login with Cloudflare</span>
-                    </>
-                  )}
-                </button>
+                {/* 3-Option Mode Selector */}
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
+                  {[
+                    { id: "device", label: "Device Code" },
+                    { id: "token", label: "API Token" },
+                    { id: "oauth_link", label: "OAuth Link" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setAuthOption(opt.id)}
+                      className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                        authOption === opt.id
+                          ? "bg-orange-600 text-white shadow-xs"
+                          : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
 
-                {isLoggingIn && (
-                  <div className="space-y-2">
-                    <p className="text-[11px] text-amber-500 font-medium text-center animate-pulse">
-                      {loginMessage || "Browser authorization window opened. Complete login in browser..."}
+                {/* Option 1: Device Code + Link in New Tab */}
+                {authOption === "device" && (
+                  <div className="space-y-2.5 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                      Generates a verification link and 8-character code. Open the link in a new tab and paste the code there.
                     </p>
 
-                    {cfStatus?.login_url && (
-                      <a
-                        href={cfStatus.login_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="w-full flex items-center justify-center space-x-1.5 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition-colors border border-zinc-700 text-center"
-                      >
-                        <span>Open Login Page Manually</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                    <button
+                      type="button"
+                      onClick={() => onLogin("device")}
+                      disabled={isLoggingIn && loginMode === "device" && Boolean(cfStatus?.login_url)}
+                      className="w-full flex items-center justify-center space-x-2 py-2 px-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-sm transition-all disabled:opacity-60 cursor-pointer"
+                    >
+                      {isLoggingIn && loginMode === "device" ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>
+                            {cfStatus?.device_code ? "Waiting for verification..." : "Generating code & link..."}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <LogIn className="w-3.5 h-3.5" />
+                          <span>Generate Device Code & Link</span>
+                        </>
+                      )}
+                    </button>
+
+                    {(isLoggingIn || cfStatus?.device_code || cfStatus?.login_url) && loginMode === "device" && (
+                      <div className="space-y-2 pt-1">
+                        {cfStatus?.device_code && (
+                          <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-orange-500/40 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">
+                                Verification Code
+                              </span>
+                              <span className="font-mono text-base font-bold tracking-widest text-orange-500 select-all">
+                                {cfStatus.device_code}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyAuthField("code", cfStatus.device_code)}
+                              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-200 flex items-center space-x-1 cursor-pointer shrink-0"
+                            >
+                              {copiedAuthField === "code" ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                  <span className="text-emerald-500">Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5" />
+                                  <span>Copy Code</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        )}
+
+                        {cfStatus?.login_url && (
+                          <div className="flex items-center gap-1.5">
+                            <a
+                              href={cfStatus.login_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex-1 flex items-center justify-center space-x-1.5 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-medium transition-colors border border-zinc-700"
+                            >
+                              <span>Open Link in New Tab</span>
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyAuthField("url", cfStatus.login_url)}
+                              title="Copy verification link"
+                              className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                            >
+                              {copiedAuthField === "url" ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        )}
+
+                        {isLoggingIn && onCancelLogin && (
+                          <button
+                            type="button"
+                            onClick={onCancelLogin}
+                            className="w-full py-1 text-[11px] text-zinc-400 hover:text-rose-500 transition-colors cursor-pointer"
+                          >
+                            Cancel Login Request
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
 
-                {/* Direct API Token Option */}
-                <div className="pt-2">
-                  <div className="flex items-center my-2">
-                    <div className="flex-1 border-t border-zinc-200 dark:border-zinc-800"></div>
-                    <span className="px-2 text-[10px] text-zinc-400 font-medium uppercase tracking-wider">
-                      or connect via token
-                    </span>
-                    <div className="flex-1 border-t border-zinc-200 dark:border-zinc-800"></div>
-                  </div>
+                {/* Option 2: Direct Cloudflare API Token */}
+                {authOption === "token" && (
+                  <form onSubmit={handleSaveToken} className="space-y-2.5 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
+                        <Key className="w-3.5 h-3.5 text-orange-500" />
+                        Cloudflare API Token
+                      </span>
+                    </div>
 
-                  {!showTokenForm ? (
+                    <input
+                      type="password"
+                      placeholder="Cloudflare API Token (Edit Cloudflare Pages)"
+                      value={tokenInput}
+                      onChange={(e) => setTokenInput(e.target.value)}
+                      required
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    />
+
+                    <input
+                      type="text"
+                      placeholder="Account ID (Optional, 32-char hex)"
+                      value={accountIdInput}
+                      onChange={(e) => setAccountIdInput(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-1 focus:ring-orange-500 font-mono text-[11px]"
+                    />
+
+                    {tokenMsg && (
+                      <p className={`text-[10px] ${tokenMsg.includes("success") ? "text-emerald-500" : "text-rose-500"}`}>
+                        {tokenMsg}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={isSavingToken || !tokenInput.trim()}
+                      className="w-full flex items-center justify-center space-x-1.5 py-2 px-3 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      {isSavingToken ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Verifying Token...</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>Save & Connect API Token</span>
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+
+                {/* Option 3: OAuth Link (Opens in New Tab on Click) */}
+                {authOption === "oauth_link" && (
+                  <div className="space-y-2.5 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                      Generates a direct Cloudflare OAuth login link below so you can open it yourself in a new browser tab.
+                    </p>
+
                     <button
                       type="button"
-                      onClick={() => setShowTokenForm(true)}
-                      className="w-full flex items-center justify-center space-x-1.5 py-2 px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300 text-xs font-medium transition-colors cursor-pointer"
+                      onClick={() => onLogin("oauth_link")}
+                      disabled={isLoggingIn && loginMode === "oauth_link" && Boolean(cfStatus?.login_url)}
+                      className="w-full flex items-center justify-center space-x-2 py-2 px-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-sm transition-all disabled:opacity-60 cursor-pointer"
                     >
-                      <Key className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>Use Cloudflare API Token</span>
-                    </button>
-                  ) : (
-                    <form onSubmit={handleSaveToken} className="space-y-2.5 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
-                          <Key className="w-3 h-3 text-orange-500" />
-                          Cloudflare API Token
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setShowTokenForm(false)}
-                          className="text-[10px] text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-
-                      <input
-                        type="password"
-                        placeholder="Cloudflare API Token (Edit Cloudflare Pages)"
-                        value={tokenInput}
-                        onChange={(e) => setTokenInput(e.target.value)}
-                        required
-                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-1 focus:ring-orange-500"
-                      />
-
-                      <input
-                        type="text"
-                        placeholder="Account ID (Optional, 32-char hex)"
-                        value={accountIdInput}
-                        onChange={(e) => setAccountIdInput(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-1 focus:ring-orange-500 font-mono text-[11px]"
-                      />
-
-                      {tokenMsg && (
-                        <p className={`text-[10px] ${tokenMsg.includes("success") ? "text-emerald-500" : "text-rose-500"}`}>
-                          {tokenMsg}
-                        </p>
+                      {isLoggingIn && loginMode === "oauth_link" ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>
+                            {cfStatus?.login_url ? "Waiting for browser approval..." : "Generating OAuth link..."}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Generate OAuth Login Link</span>
+                        </>
                       )}
+                    </button>
 
-                      <button
-                        type="submit"
-                        disabled={isSavingToken || !tokenInput.trim()}
-                        className="w-full flex items-center justify-center space-x-1.5 py-1.5 px-3 rounded-lg bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        {isSavingToken ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>Verifying Token...</span>
-                          </>
-                        ) : (
-                          <>
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>Save & Connect Token</span>
-                          </>
+                    {(isLoggingIn || cfStatus?.login_url) && loginMode === "oauth_link" && cfStatus?.login_url && (
+                      <div className="space-y-2 pt-1">
+                        <div className="p-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] font-mono text-zinc-500 truncate">
+                          {cfStatus.login_url}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <a
+                            href={cfStatus.login_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex-1 flex items-center justify-center space-x-1.5 py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-medium transition-colors border border-zinc-700"
+                          >
+                            <span>Open Link in New Tab</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyAuthField("oauth_url", cfStatus.login_url)}
+                            title="Copy OAuth link"
+                            className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                          >
+                            {copiedAuthField === "oauth_url" ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                        {isLoggingIn && onCancelLogin && (
+                          <button
+                            type="button"
+                            onClick={onCancelLogin}
+                            className="w-full py-1 text-[11px] text-zinc-400 hover:text-rose-500 transition-colors cursor-pointer"
+                          >
+                            Cancel Login Request
+                          </button>
                         )}
-                      </button>
-                    </form>
-                  )}
-                </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {loginMessage && (
+                  <p className="text-[11px] text-amber-500 font-medium text-center">
+                    {loginMessage}
+                  </p>
+                )}
               </div>
             )}
           </div>

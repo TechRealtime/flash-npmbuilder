@@ -83,7 +83,7 @@ export default function AboutModal({ isOpen, onClose, initialTab = "about" }) {
                   FlashX npmBuilder
                 </h3>
                 <span className="px-1.5 py-0.2 text-[10px] font-semibold rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                  v1.5
+                  v1.6
                 </span>
               </div>
               <p className="text-xs text-zinc-500">

@@ -60,7 +60,7 @@ export default function Header({
             <span className="hidden sm:inline text-zinc-600 dark:text-zinc-400"> npmBuilder</span>
           </span>
           <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
-            v1.5
+            v1.6
           </span>
         </div>
       </div>

@@ -23,7 +23,7 @@
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", function() {
           var prevVer = localStorage.getItem("flashx_ui_version");
-          var curVer = "1.5.0";
+          var curVer = "1.6.0";
           navigator.serviceWorker.register("/sw.js?v=" + curVer).then(function(reg) {
             reg.update().catch(function() {});
           }).catch(function() {});

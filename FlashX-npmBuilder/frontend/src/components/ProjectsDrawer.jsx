@@ -43,6 +43,8 @@ export default function ProjectsDrawer({
   const [editingId, setEditingId] = useState(null);
   const [renameValue, setRenameValue] = useState("");
   const [copiedId, setCopiedId] = useState(null);
+  const [deletingIds, setDeletingIds] = useState(new Set());
+  const [isDeletingBatch, setIsDeletingBatch] = useState(false);
 
   // Context Menu & Build Details State
   const [contextMenu, setContextMenu] = useState(null); // { x, y, project }
@@ -267,14 +269,30 @@ export default function ProjectsDrawer({
 
             {selectedIds.size > 0 && (
               <button
-                onClick={() => {
-                  onDeleteBatch(Array.from(selectedIds));
-                  setSelectedIds(new Set());
+                disabled={isDeletingBatch}
+                onClick={async () => {
+                  const targets = Array.from(selectedIds);
+                  setIsDeletingBatch(true);
+                  try {
+                    await onDeleteBatch(targets);
+                    setSelectedIds(new Set());
+                  } finally {
+                    setIsDeletingBatch(false);
+                  }
                 }}
-                className="flex items-center space-x-1 text-rose-600 dark:text-rose-400 hover:underline font-medium cursor-pointer"
+                className="flex items-center space-x-1 text-rose-600 dark:text-rose-400 hover:underline font-medium cursor-pointer disabled:opacity-60"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete Selected ({selectedIds.size})</span>
+                {isDeletingBatch ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Selected ({selectedIds.size})</span>
+                  </>
+                )}
               </button>
             )}
           </div>
@@ -291,6 +309,7 @@ export default function ProjectsDrawer({
             filtered.map((p) => {
               const isSelected = selectedIds.has(p.id);
               const isEditing = editingId === p.id;
+              const isDeleting = deletingIds.has(p.id);
 
               const openContextMenuAt = (clientX, clientY) => {
                 const maxX = Math.max(12, window.innerWidth - 210);
@@ -494,11 +513,30 @@ export default function ProjectsDrawer({
 
                       {/* Move to Recycle Bin */}
                       <button
-                        onClick={() => onDeleteProject(p.id)}
-                        title="Move to Windows Recycle Bin"
-                        className="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-500 transition-colors cursor-pointer"
+                        disabled={isDeleting}
+                        onClick={async () => {
+                          setDeletingIds((prev) => new Set(prev).add(p.id));
+                          try {
+                            await onDeleteProject(p.id);
+                          } finally {
+                            setDeletingIds((prev) => {
+                              const next = new Set(prev);
+                              next.delete(p.id);
+                              return next;
+                            });
+                          }
+                        }}
+                        title={isDeleting ? "Deleting..." : "Move to Windows Recycle Bin"}
+                        className="px-1.5 py-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-500 transition-colors cursor-pointer disabled:opacity-70 inline-flex items-center space-x-1"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        {isDeleting ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span className="text-[10px] font-medium">Deleting...</span>
+                          </>
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
                       </button>
                     </div>
                   </div>
@@ -570,7 +608,7 @@ export default function ProjectsDrawer({
         </div>
       )}
 
-      {/* BUILD DETAILS MODAL */}
+      {/* BUILD DETAILS MODAL (Compact & Scrollable) */}
       {detailsProject && (
         <div
           onClick={() => setDetailsProject(null)}
@@ -578,11 +616,11 @@ export default function ProjectsDrawer({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-2xl space-y-4"
+            className="w-full max-w-md max-h-[82vh] flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden"
           >
-            <div className="flex items-center justify-between pb-2 border-b border-zinc-100 dark:border-zinc-800">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 shrink-0">
               <div className="flex items-center space-x-2 min-w-0">
-                <Info className="w-5 h-5 text-blue-500 shrink-0" />
+                <Info className="w-4 h-4 text-blue-500 shrink-0" />
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
                   Build Details: {detailsProject.name}
                 </h3>
@@ -595,14 +633,30 @@ export default function ProjectsDrawer({
               </button>
             </div>
 
-            <div className="space-y-2.5 text-xs">
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2 text-xs">
+              {/* Compact 2-col metadata summary */}
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { label: "Framework", value: detailsProject.type || "Web App" },
+                  { label: "Runtime", value: detailsProject.runtime_mode || "static" },
+                  { label: "Storage", value: detailsProject.is_temp ? "Temp (Auto-Clean)" : "Always Keep" },
+                  { label: "Status", value: detailsProject.status || "Ready" },
+                  { label: "Project ID", value: detailsProject.id },
+                  { label: "Created", value: detailsProject.created_at_readable || "Stored" },
+                ].map((cell) => (
+                  <div key={cell.label} className="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/70 dark:border-zinc-800 min-w-0">
+                    <span className="text-[9.5px] font-semibold uppercase tracking-wider text-zinc-400 block">
+                      {cell.label}
+                    </span>
+                    <span className="font-mono text-[11px] text-zinc-800 dark:text-zinc-200 truncate block" title={String(cell.value)}>
+                      {cell.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* URLs & Paths */}
               {[
-                { label: "Project ID", value: detailsProject.id },
-                { label: "Framework", value: detailsProject.type || "Web App" },
-                { label: "Runtime Mode", value: detailsProject.runtime_mode || "static" },
-                { label: "Persistence", value: detailsProject.is_temp ? "Temp (Auto-Clean)" : "Always Keep (Persistent)" },
-                { label: "Status", value: detailsProject.status || "Ready" },
-                { label: "Created", value: detailsProject.created_at_readable || "Stored" },
                 { label: "Local URL", value: detailsProject.local_url },
                 { label: "LAN URL", value: detailsProject.lan_url },
                 { label: "Cloudflare URL", value: detailsProject.cf_url || "Not deployed" },
@@ -637,14 +691,14 @@ export default function ProjectsDrawer({
                       </button>
                     )}
                   </div>
-                  <span className="font-mono text-[11px] text-zinc-800 dark:text-zinc-200 break-all">
+                  <span className="font-mono text-[11px] text-zinc-800 dark:text-zinc-200 break-all leading-snug">
                     {row.value}
                   </span>
                 </div>
               ))}
             </div>
 
-            <div className="flex items-center justify-end space-x-2 pt-1">
+            <div className="flex items-center justify-end space-x-2 px-4 py-3 border-t border-zinc-100 dark:border-zinc-800 shrink-0 bg-zinc-50/50 dark:bg-zinc-900/80">
               {!isExternal && onOpenLocation && (
                 <button
                   onClick={() => onOpenLocation(detailsProject.id)}

@@ -1,9 +1,9 @@
 @echo off
 setlocal
-title FlashX npmBuilder v1.5 - Release Packager
+title FlashX npmBuilder v1.6 - Release Packager
 
 echo ===================================================
-echo             FlashX npmBuilder v1.5 Packager
+echo             FlashX npmBuilder v1.6 Packager
 echo ===================================================
 echo.
 

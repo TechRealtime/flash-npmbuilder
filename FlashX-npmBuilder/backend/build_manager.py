@@ -704,12 +704,21 @@ class BuildManager:
             if final_build_dir.exists():
                 shutil.rmtree(final_build_dir, ignore_errors=True)
             
-            # Exclude compiler cache files, large pack files, and diagnostic traces
-            # to keep zip size minimal and ensure Cloudflare Pages 25 MiB file size compliance
-            ignore_patterns = shutil.ignore_patterns(
-                "cache", "*.pack", "diagnostics", "trace", ".cache", "*.map", ".tsbuildinfo"
-            )
-            shutil.copytree(output_dir, final_build_dir, ignore=ignore_patterns)
+            # Exclude compiler cache/trace ONLY at build root (never delete node_modules/next/dist/trace!)
+            def _copy_ignore(dirpath: str, names: List[str]) -> List[str]:
+                ignored = []
+                is_root = Path(dirpath).resolve() == output_dir.resolve()
+                in_nm = "node_modules" in Path(dirpath).parts
+                for n in names:
+                    if n.endswith((".pack", ".map", ".tsbuildinfo")) or n == ".cache":
+                        ignored.append(n)
+                    elif is_root and n in ("cache", "diagnostics", "trace"):
+                        ignored.append(n)
+                    elif not in_nm and n == "cache":
+                        ignored.append(n)
+                return ignored
+
+            shutil.copytree(output_dir, final_build_dir, ignore=_copy_ignore)
 
             # Copy public assets if not already present in output directory
             src_public = work_dir / "public"
@@ -759,7 +768,7 @@ class BuildManager:
 
             has_static_index = (final_build_dir / "index.html").exists()
             has_standalone = (standalone_dir / "server.js").exists()
-            runtime_mode = "static" if has_static_index else ("nextjs_standalone" if has_standalone else "missing_index")
+            runtime_mode = "nextjs_standalone" if has_standalone else ("static" if has_static_index else "missing_index")
 
             if runtime_mode == "missing_index":
                 self.emit_log("[Warning] No index.html or standalone server.js found in build output.", "error", detail=False)
@@ -857,30 +866,37 @@ class BuildManager:
         build_path = item_to_delete.get("path")
         zip_path = item_to_delete.get("zip_path")
 
+        # Release any running Next.js standalone server.js handle so Windows folder deletion/move never fails with WinError 32
+        try:
+            from preview_server import standalone_manager
+            standalone_manager.stop_project(project_id)
+        except Exception:
+            pass
+
         staged_build_path = None
         staged_zip_path = None
 
         TRASH_DIR.mkdir(parents=True, exist_ok=True)
 
-        # Stage directory to TRASH_DIR so it can be physically restored on Undo
+        # Stage directory to TRASH_DIR using instant O(1) move on same volume (avoids 20s freeze copying node_modules)
         if build_path and os.path.exists(build_path):
             folder_name = Path(build_path).name
             staged_build_path = TRASH_DIR / folder_name
             if staged_build_path.exists():
                 shutil.rmtree(staged_build_path, ignore_errors=True)
+            has_heavy_nm = (Path(build_path) / "standalone" / "node_modules").exists() or (Path(build_path) / "node_modules").exists()
             try:
-                # Copy into internal stage for instant in-app Undo
-                shutil.copytree(build_path, str(staged_build_path), dirs_exist_ok=True)
+                if has_heavy_nm:
+                    # Instant move to TRASH_DIR for fast delete & instant Undo without hanging on 10,000+ node_modules files
+                    shutil.move(str(build_path), str(staged_build_path))
+                else:
+                    shutil.copytree(build_path, str(staged_build_path), dirs_exist_ok=True)
+                    try:
+                        send2trash(os.path.abspath(str(build_path)))
+                    except Exception:
+                        shutil.rmtree(build_path, ignore_errors=True)
             except Exception as e:
-                logger.warning(f"Could not copy build_path to trash stage: {e}")
-
-            # Send physical build folder to Windows Recycle Bin
-            try:
-                abs_bp = os.path.abspath(str(build_path))
-                send2trash(abs_bp)
-                logger.info(f"Successfully moved {abs_bp} to Windows Recycle Bin")
-            except Exception as e:
-                logger.warning(f"send2trash failed for {build_path}, falling back to delete: {e}")
+                logger.warning(f"Fast trash staging fallback for {build_path}: {e}")
                 shutil.rmtree(build_path, ignore_errors=True)
 
         if zip_path and os.path.exists(zip_path):

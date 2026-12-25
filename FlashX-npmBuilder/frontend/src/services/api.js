@@ -11,6 +11,7 @@ class SkyNodeApiService {
     this.portB = null;
     this.activePorts = [];
     this.lanIp = null;
+    this.lanIps = [];
     this.sessionToken = null;
     this.isOnline = false;
     this.deviceInfo = null;
@@ -48,6 +49,7 @@ class SkyNodeApiService {
         portB: this.portB,
         activePorts: this.activePorts,
         lanIp: this.lanIp,
+        lanIps: this.lanIps,
         sessionToken: this.sessionToken,
         targetHost: this.getTargetHost(),
         deviceInfo: this.deviceInfo,
@@ -113,6 +115,7 @@ class SkyNodeApiService {
       this.portB = info.port_b;
       this.activePorts = info.active_ports || [info.port_a, info.port_b];
       this.lanIp = info.lan_ip || "127.0.0.1";
+      this.lanIps = Array.isArray(info.lan_ips) && info.lan_ips.length > 0 ? info.lan_ips : [this.lanIp];
       this.sessionToken = info.session_token;
       this.deviceInfo = {
         model: info.device_model || null,
@@ -413,8 +416,17 @@ class SkyNodeApiService {
     return res.json();
   }
 
-  async loginWithCF() {
+  async loginWithCF(mode = "device") {
     const res = await fetch(`${this.getBaseUrlB()}/api/cf/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode }),
+    });
+    return res.json();
+  }
+
+  async cancelCFLogin() {
+    const res = await fetch(`${this.getBaseUrlB()}/api/cf/login/cancel`, {
       method: "POST",
     });
     return res.json();

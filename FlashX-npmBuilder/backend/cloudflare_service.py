@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import threading
 import asyncio
-import webbrowser
+import time
 import logging
 from pathlib import Path
 from typing import Dict, Any, Optional, List
@@ -28,11 +28,25 @@ class CFTokenRequest(BaseModel):
     api_token: str
     account_id: Optional[str] = None
 
+class CFLoginRequest(BaseModel):
+    mode: str = "device"
+
 class CloudflareService:
     def __init__(self):
         self.login_in_progress: bool = False
         self.login_url: Optional[str] = None
-        self.last_status: Dict[str, Any] = {"logged_in": False, "email": None, "account_id": None}
+        self.device_code: Optional[str] = None
+        self.login_mode: Optional[str] = None
+        self._login_proc: Optional[subprocess.Popen] = None
+        self.last_status: Dict[str, Any] = {
+            "logged_in": False,
+            "email": None,
+            "account_id": None,
+            "login_url": None,
+            "device_code": None,
+            "login_mode": None,
+            "login_in_progress": False
+        }
 
     def check_status(self, force_check: bool = False) -> Dict[str, Any]:
         """
@@ -113,6 +127,9 @@ class CloudflareService:
                     # Stale account_id from a previous CF account — prefer active token's account
                     account_id = seen_accs[0]
                 safe_output = re.sub(r'[^\x00-\x7F]+', ' ', combined).strip()
+                self.login_url = None
+                self.device_code = None
+                self.login_mode = None
                 self.last_status = {
                     "logged_in": True,
                     "email": email,
@@ -120,6 +137,8 @@ class CloudflareService:
                     "accounts": seen_accs,
                     "has_pages_permission": True,
                     "login_url": None,
+                    "device_code": None,
+                    "login_mode": None,
                     "login_in_progress": False,
                     "output": safe_output
                 }
@@ -130,6 +149,8 @@ class CloudflareService:
                     "email": None,
                     "account_id": None,
                     "login_url": self.login_url,
+                    "device_code": self.device_code,
+                    "login_mode": self.login_mode,
                     "login_in_progress": self.login_in_progress,
                     "output": safe_output
                 }
@@ -142,30 +163,68 @@ class CloudflareService:
                 "email": None,
                 "account_id": None,
                 "login_url": self.login_url,
+                "device_code": self.device_code,
+                "login_mode": self.login_mode,
                 "login_in_progress": self.login_in_progress,
                 "output": f"Check status error: {str(e)}"
             }
             return self.last_status
 
-    def start_login(self) -> Dict[str, Any]:
-        """Runs npx wrangler login with --browser false, extracts OAuth URL, opens browser once, and waits for auth."""
-        if self.login_in_progress:
+    def cancel_login(self) -> Dict[str, Any]:
+        """Cancels any active Cloudflare Wrangler login process cleanly."""
+        proc = self._login_proc
+        self._login_proc = None
+        if proc and proc.poll() is None:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+        self.login_in_progress = False
+        self.login_url = None
+        self.device_code = None
+        self.login_mode = None
+        self.last_status.update({
+            "login_url": None,
+            "device_code": None,
+            "login_mode": None,
+            "login_in_progress": False
+        })
+        return {"success": True, "message": "Cloudflare login cancelled."}
+
+    def start_login(self, mode: str = "device") -> Dict[str, Any]:
+        """Runs npx wrangler login without auto-opening external browsers; captures link and optional device code for in-UI confirmation."""
+        norm_mode = "oauth_link" if mode == "oauth_link" else "device"
+
+        if self.login_in_progress and self.login_mode == norm_mode:
             return {
                 "success": True,
                 "status": "in_progress",
+                "mode": self.login_mode,
                 "auth_url": self.login_url,
-                "message": "Login is already in progress. Please approve in your browser."
+                "device_code": self.device_code,
+                "message": "Login is already in progress. Open the link below to authorize."
             }
+
+        # Switch login mode cleanly if user chooses a different method mid-flow
+        if self.login_in_progress:
+            self.cancel_login()
 
         self.login_in_progress = True
         self.login_url = None
+        self.device_code = None
+        self.login_mode = norm_mode
 
         def _login_thread():
+            proc = None
             try:
                 env = os.environ.copy()
                 env["CI"] = "false"
-                # Use --browser false so Wrangler itself does NOT open a duplicate browser tab
-                cmd = "npx --yes wrangler login --browser false"
+                env["WRANGLER_HIDE_BANNER"] = "true"
+                cmd = (
+                    "npx --yes wrangler login --device --browser false"
+                    if norm_mode == "device"
+                    else "npx --yes wrangler login --browser false"
+                )
 
                 proc = subprocess.Popen(
                     cmd,
@@ -179,38 +238,64 @@ class CloudflareService:
                     bufsize=1,
                     env=env
                 )
+                self._login_proc = proc
 
-                browser_opened = False
+                expecting_code = False
                 for line in proc.stdout:
-                    stripped = line.strip()
-                    logger.info(f"[Wrangler Login] {stripped}")
-                    
-                    # Detect and open printed OAuth link exactly once
-                    if "https://" in stripped and ("cloudflare.com" in stripped or "dash.cloudflare.com" in stripped):
-                        match = re.search(r'(https://[^\s\'"<>]+cloudflare\.com[^\s\'"<>]*)', stripped)
-                        if match and not browser_opened:
-                            self.login_url = match.group(1).rstrip(".")
-                            logger.info(f"Opening Single Cloudflare Login URL: {self.login_url}")
-                            try:
-                                webbrowser.open(self.login_url)
-                                browser_opened = True
-                            except Exception:
-                                pass
+                    if not self.login_in_progress or self._login_proc is not proc:
+                        break
+                    clean_line = strip_ansi(line).strip()
+                    if not clean_line:
+                        continue
+                    logger.info(f"[Wrangler Login:{norm_mode}] {clean_line}")
 
-                proc.wait()
+                    # Capture verification / OAuth link without forced webbrowser.open()
+                    if "https://" in clean_line and "cloudflare.com" in clean_line:
+                        match = re.search(r'(https://[^\s\'"<>]+cloudflare\.com[^\s\'"<>]*)', clean_line)
+                        if match and not self.login_url:
+                            self.login_url = match.group(1).rstrip(".")
+
+                    if norm_mode == "device":
+                        inline_code = re.search(r'enter the code:\s*([A-Za-z0-9-]{4,20})', clean_line, re.IGNORECASE)
+                        if inline_code:
+                            self.device_code = inline_code.group(1).strip()
+                            expecting_code = False
+                        elif "enter the code" in clean_line.lower():
+                            expecting_code = True
+                        elif expecting_code and re.match(r'^[A-Za-z0-9-]{4,20}$', clean_line):
+                            self.device_code = clean_line
+                            expecting_code = False
+
+                if proc.poll() is None:
+                    proc.wait()
             except Exception as ex:
-                logger.warning(f"Error during wrangler login: {ex}")
+                logger.warning(f"Error during wrangler login ({norm_mode}): {ex}")
             finally:
+                if self._login_proc is proc:
+                    self._login_proc = None
                 self.login_in_progress = False
                 self.check_status(force_check=True)
 
         threading.Thread(target=_login_thread, daemon=True).start()
 
+        # Wait briefly (up to 4.5s) so URL & Device Code are immediately returned on first response
+        deadline = time.time() + 4.5
+        while time.time() < deadline:
+            if not self.login_in_progress:
+                break
+            if norm_mode == "device" and self.login_url and self.device_code:
+                break
+            if norm_mode == "oauth_link" and self.login_url:
+                break
+            time.sleep(0.15)
+
         return {
             "success": True,
             "status": "initiated",
+            "mode": self.login_mode,
             "auth_url": self.login_url,
-            "message": "Cloudflare authentication initiated. Complete login in browser."
+            "device_code": self.device_code,
+            "message": "Cloudflare authentication link generated. Open it in a new tab to approve."
         }
 
     def set_api_token(self, token: str, account_id: Optional[str] = None) -> Dict[str, Any]:
@@ -324,11 +409,14 @@ class CloudflareService:
         except Exception as e:
             logger.warning(f"Error during wrangler logout: {e}")
 
+        self.cancel_login()
         self.last_status = {
             "logged_in": False,
             "email": None,
             "account_id": None,
             "login_url": None,
+            "device_code": None,
+            "login_mode": None,
             "login_in_progress": False,
             "output": "Logged out"
         }
@@ -346,8 +434,13 @@ def get_cf_status(force_check: bool = False):
     return cf_service.check_status(force_check=force_check)
 
 @cf_router.post("/login")
-def login_cf():
-    return cf_service.start_login()
+def login_cf(req: Optional[CFLoginRequest] = None):
+    mode = req.mode if req else "device"
+    return cf_service.start_login(mode=mode)
+
+@cf_router.post("/login/cancel")
+def cancel_cf_login():
+    return cf_service.cancel_login()
 
 @cf_router.post("/token")
 def set_cf_token(req: CFTokenRequest):

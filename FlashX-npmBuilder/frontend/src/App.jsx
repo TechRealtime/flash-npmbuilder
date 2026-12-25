@@ -74,8 +74,12 @@ export default function App() {
   });
 
   const [isLoggingInCF, setIsLoggingInCF] = useState(false);
+  const [isLoggingOutCF, setIsLoggingOutCF] = useState(false);
+  const [cfLoginMode, setCfLoginMode] = useState("device");
   const [cfLoginMessage, setCfLoginMessage] = useState("");
   const [isDeployingCF, setIsDeployingCF] = useState(false);
+  const [lanIp, setLanIp] = useState(null);
+  const [lanIps, setLanIps] = useState([]);
 
   // Drawers & Modals Visibility
   const [showProjectsDrawer, setShowProjectsDrawer] = useState(false);
@@ -126,6 +130,7 @@ export default function App() {
   const lastPollTsRef = useRef(0);
   const completionTimerRef = useRef(null);
   const nodeDownloadPollRef = useRef(null);
+  const cfLoginPollRef = useRef(null);
 
   // Theme synchronization with HTML element (light | dark | graphite)
   useEffect(() => {
@@ -237,6 +242,8 @@ export default function App() {
     const unsubscribeApi = api.subscribe((data) => {
       setIsOnline(data.isOnline);
       setIsExternal(data.isExternal);
+      if (data.lanIp) setLanIp(data.lanIp);
+      if (Array.isArray(data.lanIps)) setLanIps(data.lanIps);
       if (data.isOnline) {
         initWebSockets();
       }
@@ -251,6 +258,7 @@ export default function App() {
     return () => {
       if (intervalId) clearInterval(intervalId);
       if (nodeDownloadPollRef.current) clearInterval(nodeDownloadPollRef.current);
+      if (cfLoginPollRef.current) clearInterval(cfLoginPollRef.current);
       unsubscribeApi();
       closeWebSockets();
     };
@@ -406,11 +414,13 @@ export default function App() {
   const refreshBuilds = async () => {
     try {
       const data = await api.getBuilds();
-      setProjectsList(data.builds || []);
-      if (activeProject) {
-        const found = (data.builds || []).find((b) => b.id === activeProject.id);
-        if (found) setActiveProject(found);
-      }
+      const list = data.builds || [];
+      setProjectsList(list);
+      setActiveProject((prev) => {
+        if (!prev) return prev;
+        const found = list.find((b) => b.id === prev.id);
+        return found || prev;
+      });
     } catch (e) {
       console.warn("Could not fetch builds", e);
     }
@@ -437,47 +447,114 @@ export default function App() {
     }
   };
 
-  // Persistent Cloudflare Login Trigger
-  const handleInitiateCFLogin = async () => {
+  // Persistent Cloudflare Login Trigger (Device Code or Manual OAuth Link; never auto-opens browser)
+  const handleInitiateCFLogin = async (mode = "device") => {
+    const selectedMode = mode === "oauth_link" ? "oauth_link" : "device";
+    setCfLoginMode(selectedMode);
     setIsLoggingInCF(true);
-    setCfLoginMessage("Cloudflare authorization launched in browser. Please authorize FlashX...");
+    setCfLoginMessage(
+      selectedMode === "device"
+        ? "Generating Cloudflare device verification code & link..."
+        : "Generating Cloudflare OAuth verification link..."
+    );
+
+    if (cfLoginPollRef.current) {
+      clearInterval(cfLoginPollRef.current);
+      cfLoginPollRef.current = null;
+    }
+
     try {
-      await api.loginWithCF();
+      const res = await api.loginWithCF(selectedMode);
+      setCfStatus((prev) => ({
+        ...(prev || {}),
+        logged_in: false,
+        login_in_progress: true,
+        login_mode: res?.mode || selectedMode,
+        login_url: res?.auth_url || prev?.login_url || null,
+        device_code: res?.device_code || null,
+      }));
+      setCfLoginMessage(
+        selectedMode === "device"
+          ? "Open the verification link in a new tab and enter the generated code below."
+          : "Open the generated link in a new tab and approve access."
+      );
+
       let checks = 0;
-      const poll = setInterval(async () => {
+      cfLoginPollRef.current = setInterval(async () => {
         checks++;
-        const s = await api.getCFStatus();
-        setCfStatus(s);
-        localStorage.setItem("skynode_cf_status", JSON.stringify(s));
-        if (s.logged_in) {
-          clearInterval(poll);
-          setIsLoggingInCF(false);
-          setCfLoginMessage("");
-          const p = await api.getCFProjects();
-          const projs = p.projects || [];
-          setCfProjects(projs);
-          localStorage.setItem("skynode_cf_projects", JSON.stringify(projs));
-        } else if (checks > 40) {
-          clearInterval(poll);
-          setIsLoggingInCF(false);
-          setCfLoginMessage("Login timed out. You can also connect via Cloudflare API Token.");
+        try {
+          const s = await api.getCFStatus();
+          setCfStatus(s);
+          localStorage.setItem("skynode_cf_status", JSON.stringify(s));
+          if (s.logged_in) {
+            clearInterval(cfLoginPollRef.current);
+            cfLoginPollRef.current = null;
+            setIsLoggingInCF(false);
+            setCfLoginMessage("");
+            const p = await api.getCFProjects();
+            const projs = p.projects || [];
+            setCfProjects(projs);
+            localStorage.setItem("skynode_cf_projects", JSON.stringify(projs));
+          } else if (!s.login_in_progress && checks > 4) {
+            clearInterval(cfLoginPollRef.current);
+            cfLoginPollRef.current = null;
+            setIsLoggingInCF(false);
+            setCfLoginMessage("Authorization did not complete. Generate a new link or use an API Token.");
+          } else if (checks > 60) {
+            clearInterval(cfLoginPollRef.current);
+            cfLoginPollRef.current = null;
+            setIsLoggingInCF(false);
+            setCfLoginMessage("Login timed out. Try generating a fresh code/link or use API Token.");
+          }
+        } catch {
+          // Ignore transient poll errors while waiting for user approval
         }
-      }, 3000);
+      }, 2500);
     } catch {
       setIsLoggingInCF(false);
-      setCfLoginMessage("Failed to initiate login.");
+      setCfLoginMessage("Failed to initiate Cloudflare login.");
     }
   };
 
+  const handleCancelCFLogin = async () => {
+    if (cfLoginPollRef.current) {
+      clearInterval(cfLoginPollRef.current);
+      cfLoginPollRef.current = null;
+    }
+    try {
+      await api.cancelCFLogin();
+    } catch {}
+    setIsLoggingInCF(false);
+    setCfLoginMessage("");
+    setCfStatus((prev) => ({
+      ...(prev || {}),
+      login_in_progress: false,
+      login_url: null,
+      device_code: null,
+    }));
+  };
+
   const handleLogoutCF = async () => {
+    if (isLoggingOutCF) return;
+    if (cfLoginPollRef.current) {
+      clearInterval(cfLoginPollRef.current);
+      cfLoginPollRef.current = null;
+    }
+    setIsLoggingOutCF(true);
+    setIsLoggingInCF(false);
+    setCfLoginMessage("");
     try {
       await api.logoutCF();
-      setCfStatus({ logged_in: false, email: null, account_id: null });
+      setCfStatus({ logged_in: false, email: null, account_id: null, login_url: null, device_code: null });
       setCfProjects([]);
       localStorage.removeItem("skynode_cf_status");
+      localStorage.removeItem("flashx_cf_status");
       localStorage.removeItem("skynode_cf_projects");
+      localStorage.removeItem("flashx_cf_projects");
     } catch (e) {
       console.warn("Logout error", e);
+    } finally {
+      setIsLoggingOutCF(false);
     }
   };
 
@@ -948,6 +1025,8 @@ export default function App() {
             progress={progress}
             progressStatus={progressStatus}
             activeProject={activeProject}
+            lanIp={lanIp}
+            lanIps={lanIps}
             persistenceMode={persistenceMode}
             isDeployingCF={isDeployingCF}
             onChangePersistenceMode={handleChangePersistenceMode}
@@ -1056,10 +1135,13 @@ export default function App() {
         cfStatus={cfStatus}
         cfProjects={cfProjects}
         isLoggingIn={isLoggingInCF}
+        isLoggingOut={isLoggingOutCF}
+        loginMode={cfLoginMode}
         loginMessage={cfLoginMessage}
         enableAnimations={enableAnimations}
         onRefreshStatus={refreshCloudflare}
         onLogin={handleInitiateCFLogin}
+        onCancelLogin={handleCancelCFLogin}
         onLogout={handleLogoutCF}
       />
 

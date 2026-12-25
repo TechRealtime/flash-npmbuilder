@@ -6,13 +6,13 @@ Flash npmBuilder eliminates the setup friction between AI-generated code (from G
 
 We offer two tailored editions to match your workflow:
 1. **Flash npmBuilder (v1.02)** — The classic, 100% portable zero-installation desktop utility.
-2. **FlashX npmBuilder (v1.5.0)** — The advanced background service edition featuring a responsive web dashboard, Next.js static + standalone SSR live runtime, dual-engine reverse proxy, instant mobile LAN testing via QR codes, native light desktop manager, interactive terminal, and 1-click Cloudflare Pages deployments.
+2. **FlashX npmBuilder (v1.6.0)** — The advanced background service edition featuring a responsive web dashboard, Next.js static + standalone SSR live runtime, dual-engine reverse proxy, instant mobile LAN testing via adaptive Wi-Fi/Hotspot QR codes, native light desktop manager, interactive terminal, and 1-click Cloudflare Pages deployments.
 
 ---
 
 ## 📊 Edition Comparison: Which One Should You Choose?
 
-| Feature | ⚡ Flash npmBuilder (v1.02) | ⚡ FlashX npmBuilder (v1.5.0) |
+| Feature | ⚡ Flash npmBuilder (v1.02) | ⚡ FlashX npmBuilder (v1.6.0) |
 | :--- | :--- | :--- |
 | **Distribution Format** | **100% Portable `.exe`** (Single file) | **Full Windows Setup Installer (`.exe`)** |
 | **Installation** | No install required — runs directly anywhere | Clean setup with uninstaller, shortcuts, and auto-updates |
@@ -31,9 +31,9 @@ We offer two tailored editions to match your workflow:
 
 ## 📥 Downloads & Releases
 
-### Option A: FlashX npmBuilder (v1.5.0) — Recommended
-* **Installer:** `FlashX_npmBuilder_Setup_v1.5.0.exe`
-* **Includes:** Full Windows installer with custom multi-layer installer/uninstaller icons, background daemon, web dashboard with instant cache-busting upgrades, Next.js SSR standalone runner, Builds context menu, Missing Node.js WebUI auto-installer, Cloudflare multi-account permission diagnostics, QR code mobile scanner, and clean uninstaller.
+### Option A: FlashX npmBuilder (v1.6.0) — Recommended
+* **Installer:** `FlashX_npmBuilder_Setup_v1.6.0.exe`
+* **Includes:** Full Windows installer with custom multi-layer installer/uninstaller icons, background daemon, web dashboard with instant cache-busting upgrades, hardened Next.js standalone SSR runner (preserving `next/dist/trace`), compact scrollable Build Details modal, 3-option Cloudflare login (Device Code + Link, API Token, OAuth Link), adaptive Wi-Fi/Hotspot LAN QR codes, and clean uninstaller.
 
 ### Option B: Flash npmBuilder (v1.02) — Portable
 * **Standalone Binary:** `Flash-npmBuilder-v1.02.exe`
@@ -41,11 +41,16 @@ We offer two tailored editions to match your workflow:
 
 ---
 
-# ⚡ FlashX npmBuilder v1.5.0 — Service & Cloud Edition
+# ⚡ FlashX npmBuilder v1.6.0 — Service & Cloud Edition
 
-**FlashX npmBuilder (v1.5.0)** is an enterprise-grade local development suite designed for modern web apps, mobile cross-device testing, and automated cloud deployments.
+**FlashX npmBuilder (v1.6.0)** is an enterprise-grade local development suite designed for modern web apps, mobile cross-device testing, and automated cloud deployments.
 
-### 🌟 What's New & Key Features in FlashX v1.5.0
+### 🌟 What's New & Key Features in FlashX v1.6.0
+
+* **⚡ Hardened Next.js Standalone SSR Runtime:** Preserves required `standalone/node_modules/next/dist/trace` runtime files, prioritizes live `server.js` SSR routing before static fallbacks, and surfaces startup diagnostics instead of generic 404/Index Not Found errors.
+* **🔐 3-Option Cloudflare Login & Logout Progress:** Choose **Device Code + Link** (`Open Link in New Tab` + generated 8-char code), **API Token**, or **OAuth Link** without forced external browser launches, plus live `Logging out...` state.
+* **📱 Adaptive Wi-Fi/Hotspot LAN IP & QR Code Switcher:** Automatically detects live network/VPN/hotspot adapter changes every 4 seconds, prioritizes physical LAN/Hotspot IPs over VPN tunnels, includes an in-modal adapter IP selector + hotspot isolation guide, and updates open QR codes live.
+* **🗂️ Compact Scrollable Build Details & Instant Project Delete:** Max-height scrollable Build Details modal + instant non-blocking `Deleting...` UI state.
 
 * **⚡ Next.js Static + Live Standalone SSR Runtime:** Auto-configures `output: 'export'` when safe, and automatically runs `node standalone/server.js` via built-in reverse proxy for dynamic Next.js SSR / `[locale]` apps—completely eliminating `"Index file not found in build"` dead-ends.
 * **🗂️ Upgraded Builds Panel & Persistence Controls (`Keep` | `Temp` | `Ask`):** Click to load (or double-click when multi-selecting), right-click / long-press on mobile for **Show in Workspace**, **Open File Location**, and full **Details**, plus per-project persistence toggles.
@@ -91,14 +96,14 @@ Flash npmBuilder is a zero-configuration, 100% portable Windows GUI desktop util
 * **OS:** Microsoft Windows 10 / Windows 11 (64-bit)
 * **Runtime:** Node.js (v18.x or higher) installed on your system.
   * **Flash npmBuilder v1.02:** Includes an environment health checker under the **Requirements** tab to detect and download Node.js automatically.
-  * **FlashX npmBuilder v1.5.0:** Checks Node.js on startup and before builds, alerts right in the WebUI if missing, and streams automated 1-click `.msi` downloading from nodejs.org in a bottom-right progress widget.
+  * **FlashX npmBuilder v1.6.0:** Checks Node.js on startup and before builds, alerts right in the WebUI if missing, and streams automated 1-click `.msi` downloading from nodejs.org in a bottom-right progress widget.
 
 ---
 
 ## 🚀 Getting Started
 
-### For FlashX npmBuilder (v1.5.0 Setup Edition):
-1. Download `FlashX_npmBuilder_Setup_v1.5.0.exe` from the Releases section.
+### For FlashX npmBuilder (v1.6.0 Setup Edition):
+1. Download `FlashX_npmBuilder_Setup_v1.6.0.exe` from the Releases section.
 2. Run the installer, accept the license terms, and select your preferred shortcut and autostart preferences.
 3. Launch **FlashX npmBuilder** from your Desktop or Start Menu.
 4. The web dashboard will automatically open in your default browser at `http://localhost:4466`.

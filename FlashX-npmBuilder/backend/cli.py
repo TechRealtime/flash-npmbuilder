@@ -33,7 +33,7 @@ def cmd_status(args):
         with urllib.request.urlopen(req, timeout=3) as resp:
             data = json.loads(resp.read().decode())
             print("==================================================")
-            print("             FlashX npmBuilder (v1.5)              ")
+            print("             FlashX npmBuilder (v1.6)              ")
             print("==================================================")
             print(f"Status:       Service Online")
             print(f"Active Ports: {port_a}, {port_b}")
@@ -127,7 +127,7 @@ def run_mcp_server():
                         "protocolVersion": "2024-11-05",
                         "serverInfo": {
                             "name": "flashx-npmbuilder",
-                            "version": "1.5.0"
+                            "version": "1.6.0"
                         },
                         "capabilities": {
                             "tools": {}

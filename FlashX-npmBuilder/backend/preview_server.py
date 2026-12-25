@@ -26,6 +26,7 @@ class NextStandaloneManager:
     def __init__(self):
         self._lock = threading.Lock()
         self._servers: Dict[str, Dict[str, Any]] = {}
+        self._last_errors: Dict[str, str] = {}
 
     @staticmethod
     def _find_free_port() -> int:
@@ -81,13 +82,47 @@ class NextStandaloneManager:
         deadline = time.time() + 8.0
         while time.time() < deadline:
             if proc.poll() is not None:
+                err_tail = ""
+                try:
+                    if proc.stdout:
+                        err_tail = proc.stdout.read().strip()[-1200:]
+                except Exception:
+                    pass
+                self._last_errors[project_id] = err_tail or f"Node standalone server exited immediately (code {proc.returncode})"
+                logger.error(f"Next.js standalone exited for {project_id}: {self._last_errors[project_id]}")
+                with self._lock:
+                    self._servers.pop(project_id, None)
                 return None
             try:
                 with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+                    self._last_errors.pop(project_id, None)
                     return port
             except OSError:
                 time.sleep(0.15)
         return port
+
+    def stop_project(self, project_id: str):
+        """Stops any active Next.js standalone Node.js process holding handles to project_id's directory."""
+        entry = None
+        with self._lock:
+            entry = self._servers.pop(project_id, None)
+        if entry:
+            proc = entry.get("proc")
+            if proc and proc.poll() is None:
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=2.5)
+                except Exception:
+                    try:
+                        proc.kill()
+                        proc.wait(timeout=1.5)
+                    except Exception:
+                        pass
+            try:
+                if hasattr(job_manager, "kill_job"):
+                    job_manager.kill_job(f"ssr_{project_id}")
+            except Exception:
+                pass
 
 
 standalone_manager = NextStandaloneManager()
@@ -313,16 +348,22 @@ async def proxy_standalone_request(
     return resp
 
 
-def render_missing_index_diagnostic(project: dict, build_dir: Path) -> HTMLResponse:
+def render_missing_index_diagnostic(project: dict, build_dir: Path, project_id: str = "") -> HTMLResponse:
     """Renders an informative HTML diagnostic page instead of raw JSON 404."""
     name = project.get("name", "Project")
     ptype = project.get("type", "Web App")
     entries = []
     try:
-        entries = sorted([p.name + ("/" if p.is_dir() else "") for p in build_dir.iterdir()])[:18]
+        all_entries = sorted(build_dir.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
+        entries = [p.name + ("/" if p.is_dir() else "") for p in all_entries[:25]]
     except Exception:
         pass
     entries_html = "".join(f"<li><code>{e}</code></li>" for e in entries) or "<li><i>Empty folder</i></li>"
+    standalone_err = standalone_manager._last_errors.get(project_id, "")
+    err_box = ""
+    if standalone_err:
+        safe_err = standalone_err.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        err_box = f"""<div class="box"><b>Next.js Standalone Runtime Error:</b><pre style="white-space:pre-wrap;color:#fca5a5;margin:6px 0 0;font-size:11px;">{safe_err}</pre></div>"""
     html = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -331,22 +372,24 @@ def render_missing_index_diagnostic(project: dict, build_dir: Path) -> HTMLRespo
 <title>Preview Unavailable — {name}</title>
 <style>
   body {{ font-family: system-ui, -apple-system, sans-serif; background:#0e0f12; color:#e4e4e7; margin:0; padding:32px 16px; display:flex; justify-content:center; }}
-  .card {{ max-width:600px; width:100%; background:#18181b; border:1px solid #27272a; border-radius:16px; padding:24px; }}
+  .card {{ max-width:640px; width:100%; background:#18181b; border:1px solid #27272a; border-radius:16px; padding:24px; }}
   h1 {{ font-size:18px; margin:0 0 8px; color:#f87171; }}
   p {{ font-size:13px; color:#a1a1aa; line-height:1.6; }}
   .box {{ background:#09090b; border:1px solid #27272a; border-radius:10px; padding:12px 14px; margin:14px 0; font-size:12px; }}
-  ul {{ margin:6px 0 0; padding-left:18px; color:#d4d4d8; }}
+  ul {{ margin:6px 0 0; padding-left:18px; color:#d4d4d8; columns:2; }}
   code {{ color:#60a5fa; font-family: ui-monospace, monospace; }}
 </style>
 </head>
 <body>
   <div class="card">
-    <h1>Index File Not Found in Build</h1>
-    <p><b>{name}</b> ({ptype}) compiled without a static <code>index.html</code> or standalone <code>server.js</code> entrypoint.</p>
+    <h1>{"Next.js Standalone Startup Failed" if standalone_err else "Index File Not Found in Build"}</h1>
+    <p><b>{name}</b> ({ptype}) {"has a standalone server.js runtime that failed to start." if standalone_err else "compiled without a working static index.html or standalone server.js entrypoint."}</p>
+    {err_box}
     <div class="box">
       <b>How to Fix:</b>
       <ul>
-        <li>For <b>Next.js</b>: set <code>output: 'export'</code> (for static pages) or <code>output: 'standalone'</code> (for SSR apps with middleware/API routes) in <code>next.config</code>, then rebuild.</li>
+        <li>Rebuild the project cleanly in FlashX npmBuilder so standalone runtime modules are refreshed.</li>
+        <li>For <b>Next.js</b>: set <code>output: 'standalone'</code> (recommended for SSR/middleware) or <code>output: 'export'</code> in <code>next.config</code>.</li>
         <li>For <b>Vite / React</b>: ensure <code>npm run build</code> emits <code>dist/index.html</code>.</li>
       </ul>
     </div>
@@ -357,7 +400,7 @@ def render_missing_index_diagnostic(project: dict, build_dir: Path) -> HTMLRespo
   </div>
 </body>
 </html>"""
-    return HTMLResponse(content=html, status_code=404)
+    return HTMLResponse(content=html, status_code=404 if not standalone_err else 500)
 
 
 @preview_router.api_route("/preview/{project_id}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
@@ -388,8 +431,16 @@ async def serve_preview(project_id: str, request: Request, subpath: str = ""):
     except Exception:
         raise HTTPException(status_code=403, detail="Invalid path")
 
-    # Root index.html serving
+    has_standalone = (build_dir / "standalone" / "server.js").is_file()
+
+    # Root serving: prefer live Next.js Standalone SSR runtime when available
     if clean_subpath == "":
+        if has_standalone:
+            proxied = await proxy_standalone_request(project_id, build_dir, request, "")
+            if proxied is not None:
+                return proxied
+            return render_missing_index_diagnostic(project, build_dir, project_id)
+
         index_candidates = [
             build_dir / "index.html",
             build_dir / "server" / "app" / "page.html",
@@ -411,13 +462,7 @@ async def serve_preview(project_id: str, request: Request, subpath: str = ""):
             response.set_cookie(key="flashx_preview_project", value=project_id, path="/", max_age=86400)
             return response
 
-        # Live Next.js Standalone SSR fallback
-        if (build_dir / "standalone" / "server.js").is_file():
-            proxied = await proxy_standalone_request(project_id, build_dir, request, "")
-            if proxied is not None:
-                return proxied
-
-        return render_missing_index_diagnostic(project, build_dir)
+        return render_missing_index_diagnostic(project, build_dir, project_id)
 
     # Next.js static asset mapping for _next/
     if clean_subpath.startswith("_next/"):
@@ -465,6 +510,12 @@ async def serve_preview(project_id: str, request: Request, subpath: str = ""):
         resp.set_cookie(key="flashx_preview_project", value=project_id, path="/", max_age=86400)
         return resp
 
+    # Live Next.js Standalone SSR fallback BEFORE static SPA fallback
+    if has_standalone:
+        proxied = await proxy_standalone_request(project_id, build_dir, request, clean_subpath)
+        if proxied is not None:
+            return proxied
+
     # Fallback to SPA index.html for client-side routing
     if "." not in Path(clean_subpath).name:
         index_file = build_dir / "index.html"
@@ -474,11 +525,5 @@ async def serve_preview(project_id: str, request: Request, subpath: str = ""):
             resp = HTMLResponse(content=process_html_for_preview(content, project_id))
             resp.set_cookie(key="flashx_preview_project", value=project_id, path="/", max_age=86400)
             return resp
-
-    # Live Next.js Standalone SSR fallback for dynamic routes/API endpoints
-    if (build_dir / "standalone" / "server.js").is_file():
-        proxied = await proxy_standalone_request(project_id, build_dir, request, clean_subpath)
-        if proxied is not None:
-            return proxied
 
     raise HTTPException(status_code=404, detail=f"Resource '{clean_subpath}' not found in project")
